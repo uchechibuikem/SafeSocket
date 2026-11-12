@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SafeSocket Dashboard</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Library for the power graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <header>
+        <div>
+            <h1>SafeSocket</h1>
+            <p>Smart Electrical Monitoring System</p>
+        </div>
+
+        <span id="connectionStatus" class="status">
+            Connecting...
+        </span>
+    </header>
+
+    <main>
+
+        <section class="page-heading">
+            <h2>Live Monitoring</h2>
+            <p>Monitor your connected device in real time.</p>
+        </section>
+
+        <!-- Measurement cards -->
+        <section class="cards">
+
+            <div class="card">
+                <h3>Voltage</h3>
+                <p><span id="voltage">--</span> V</p>
+            </div>
+
+            <div class="card">
+                <h3>Current</h3>
+                <p><span id="current">--</span> A</p>
+            </div>
+
+            <div class="card">
+                <h3>Power</h3>
+                <p><span id="power">--</span> W</p>
+            </div>
+
+            <div class="card">
+                <h3>Current Limit</h3>
+                <p>0.35 A</p>
+                <small>Example threshold</small>
+            </div>
+
+        </section>
+
+        <!-- Device status -->
+        <section class="panel">
+            <h2>Monitoring Status</h2>
+
+            <p id="deviceStatus">
+                Waiting for sensor readings...
+            </p>
+
+            <p id="lastUpdated"></p>
+        </section>
+
+        <!-- Power chart -->
+        <section class="panel">
+            <h2>Power Consumption</h2>
+
+            <div class="chart-container">
+                <canvas id="powerChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Recent readings -->
+        <section class="panel">
+            <h2>Recent Readings</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Voltage</th>
+                            <th>Current</th>
+                            <th>Power</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="readingsTable">
+                        <tr>
+                            <td colspan="4">No readings yet</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Alerts -->
+        <section class="panel">
+            <h2>Alert History</h2>
+
+            <div id="alertsList">
+                <p>No alerts recorded.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>SafeSocket IoT Project</p>
+    </footer>
+
+</body>
+
+</html>

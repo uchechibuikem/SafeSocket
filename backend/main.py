@@ -39,26 +39,69 @@ def home():
 
 
 # Receive a reading from the ESP32
+
 @app.post("/readings")
 def add_reading(reading: SensorReading):
+    # Calculate power in watts
     power = round(reading.voltage * reading.current, 3)
-    timestamp = datetime.now(timezone.utc).isoformat()
+
+    now = datetime.now(timezone.utc)
+    timestamp = now.isoformat()
 
     connection = get_connection()
     cursor = connection.cursor()
 
+    # Get the previous reading
+    cursor.execute("""
+        SELECT power, energy_wh, timestamp
+        FROM readings
+        ORDER BY id DESC
+        LIMIT 1
+    """)
+
+    previous = cursor.fetchone()
+
+    energy_wh = 0.0
+
+    if previous is not None:
+        energy_wh = previous["energy_wh"]
+
+        previous_time = datetime.fromisoformat(
+            previous["timestamp"]
+        )
+
+        # Support timestamps from older versions
+        if previous_time.tzinfo is None:
+            previous_time = previous_time.replace(
+                tzinfo=timezone.utc
+            )
+
+        seconds = (now - previous_time).total_seconds()
+
+        # Only accumulate over short, continuous intervals
+        if 0 < seconds <= 10:
+            hours = seconds / 3600
+
+            # Average power between two readings
+            average_power = (
+                previous["power"] + power
+            ) / 2
+
+            energy_wh += average_power * hours
+
+    # Save the new reading and accumulated energy
     cursor.execute("""
         INSERT INTO readings
-        (voltage, current, power, timestamp)
-        VALUES (?, ?, ?, ?)
+        (voltage, current, power, timestamp, energy_wh)
+        VALUES (?, ?, ?, ?, ?)
     """, (
         reading.voltage,
         reading.current,
         power,
-        timestamp
+        timestamp,
+        energy_wh
     ))
 
-    # Check whether the current is too high
     warning = reading.current > CURRENT_LIMIT
 
     if warning:
@@ -71,10 +114,14 @@ def add_reading(reading: SensorReading):
     connection.close()
 
     return {
+        "voltage": reading.voltage,
+        "current": reading.current,
         "power": power,
+        "energy_wh": round(energy_wh, 6),
         "warning": warning,
         "message": "Reading saved successfully"
     }
+
 
 
 # Get every reading, newest first

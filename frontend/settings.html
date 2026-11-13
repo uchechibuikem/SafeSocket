@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Settings | SafeSocket</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-container">
+            <a href="index.html" class="nav-brand">
+                SafeSocket
+            </a>
+
+            <div class="nav-links">
+                <a href="index.html">Dashboard</a>
+                <a href="history.html">History</a>
+                <a href="safety.html">Safety</a>
+                <a href="settings.html" class="active" aria-current="page">Settings</a>
+                <a href="diagnostics.html">Diagnostics</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="settings-page">
+        <header class="settings-heading">
+            <h1>Device Settings</h1>
+            <p>
+                Configure SafeSocket monitoring preferences
+                and current protection thresholds.
+            </p>
+        </header>
+
+        <p id="settingsApiStatus" role="status" aria-live="polite">
+            Connecting to SafeSocket...
+        </p>
+
+        <section class="settings-panel">
+            <h2>Current Protection</h2>
+
+            <p>
+                Set the maximum permitted current for
+                the software overcurrent monitor.
+            </p>
+
+            <div class="settings-current-value">
+                <span>Saved current limit</span>
+                <strong id="savedCurrentLimit">-- A</strong>
+            </div>
+
+            <form id="deviceSettingsForm">
+                <label for="settingsCurrentInput">
+                    Current Limit (A)
+                </label>
+
+                <input type="number" id="settingsCurrentInput" min="0.05" max="3.2" step="0.01" required>
+
+                <small>
+                    Allowed range: 0.05 A to 3.20 A.
+                    Choose a limit appropriate for
+                    your low-voltage test circuit.
+                </small>
+
+                <div class="settings-actions">
+                    <button id="saveSettingsButton" type="submit">
+                        Save Settings
+                    </button>
+
+                    <button id="defaultSettingsButton" type="button">
+                        Restore Default
+                    </button>
+                </div>
+            </form>
+
+            <p id="settingsMessage" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="settings-panel">
+            <h2>Monitoring Configuration</h2>
+
+            <div class="settings-info-row">
+                <div>
+                    <strong>Sensor inactivity timeout</strong>
+                    <p>
+                        A reading becomes stale after
+                        10 seconds without new data.
+                    </p>
+                </div>
+
+                <span>10 seconds</span>
+            </div>
+
+            <div class="settings-info-row">
+                <div>
+                    <strong>Fault recovery</strong>
+                    <p>
+                        Software overcurrent faults
+                        require a manual reset.
+                    </p>
+                </div>
+
+                <span>Manual</span>
+            </div>
+
+            <p class="settings-notice">
+                These monitoring behaviours are currently
+                configured in the backend. Only the current
+                limit is editable on this page.
+            </p>
+        </section>
+
+        <section class="settings-panel">
+            <h2>About SafeSocket</h2>
+
+            <p>
+                SafeSocket is an IoT prototype for monitoring
+                electrical measurements, recording energy
+                consumption and identifying overcurrent events.
+            </p>
+
+            <p class="settings-notice">
+                Software warnings and fault resets do not
+                physically disconnect a power supply.
+                Physical protection has not been implemented.
+            </p>
+        </section>
+    </main>
+
+    <footer class="history-footer">
+        SafeSocket | IoT Monitoring Prototype
+    </footer>
+
+    <script src="settings.js"></script>
+</body>
+
+</html>

@@ -914,3 +914,201 @@ footer {
         padding: 18px;
     }
 }
+
+/* ============================
+   SafeSocket Settings Page
+   ============================ */
+
+.settings-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px;
+}
+
+.settings-heading {
+    margin-bottom: 28px;
+}
+
+.settings-heading h1 {
+    margin: 0 0 10px;
+    color: #14213d;
+    font-size: 30px;
+}
+
+.settings-heading p {
+    color: #64748b;
+    line-height: 1.6;
+}
+
+#settingsApiStatus {
+    color: #475569;
+    margin-bottom: 22px;
+}
+
+.settings-panel {
+    background: #ffffff;
+    padding: 30px;
+    border-radius: 14px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+.settings-panel h2 {
+    color: #14213d;
+    font-size: 22px;
+    margin: 0 0 15px;
+}
+
+.settings-panel>p {
+    color: #64748b;
+    line-height: 1.6;
+}
+
+.settings-current-value {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin: 25px 0;
+    padding: 20px;
+    background: #eff6ff;
+    border-radius: 10px;
+}
+
+.settings-current-value span {
+    color: #475569;
+}
+
+.settings-current-value strong {
+    color: #1d4ed8;
+    font-size: 28px;
+}
+
+#deviceSettingsForm {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#deviceSettingsForm label {
+    font-weight: 600;
+    color: #334155;
+}
+
+#settingsCurrentInput {
+    width: 100%;
+    max-width: 320px;
+    padding: 13px;
+    font-size: 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: white;
+    color: #14213d;
+}
+
+#settingsCurrentInput:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+#deviceSettingsForm small {
+    color: #64748b;
+}
+
+.settings-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 15px;
+}
+
+#saveSettingsButton,
+#defaultSettingsButton {
+    padding: 12px 20px;
+    border-radius: 9px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#saveSettingsButton {
+    background: #2563eb;
+    border: none;
+    color: #ffffff;
+}
+
+#defaultSettingsButton {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+}
+
+#saveSettingsButton:disabled,
+#defaultSettingsButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#settingsMessage {
+    min-height: 20px;
+    margin-top: 15px;
+}
+
+#settingsMessage[data-type="success"] {
+    color: #15803d;
+}
+
+#settingsMessage[data-type="error"] {
+    color: #b91c1c;
+}
+
+.settings-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.settings-info-row strong {
+    color: #334155;
+}
+
+.settings-info-row p {
+    color: #64748b;
+    margin: 7px 0 0;
+    line-height: 1.5;
+}
+
+.settings-info-row>span {
+    flex-shrink: 0;
+    font-weight: 600;
+    color: #14213d;
+}
+
+.settings-notice {
+    background: #f8fafc;
+    padding: 15px;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+    .settings-page {
+        padding: 24px 14px;
+    }
+
+    .settings-panel {
+        padding: 20px;
+    }
+
+    .settings-info-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .settings-actions button {
+        width: 100%;
+    }
+}

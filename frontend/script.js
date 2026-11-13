@@ -498,3 +498,113 @@ settingsForm.addEventListener("submit", async event => {
 updateDashboard();
 
 setInterval(updateDashboard, REFRESH_INTERVAL);
+
+
+// Device fault monitoring and recovery
+
+const faultStateElement = document.getElementById("faultState");
+const faultDescriptionElement = document.getElementById("faultDescription");
+const resetFaultButton = document.getElementById("resetFaultButton");
+const resetMessageElement = document.getElementById("resetMessage");
+
+let resettingFault = false;
+
+async function refreshFaultState() {
+    try {
+        const response = await fetch(
+            `${API_URL}/device/status`,
+            { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        faultStateElement.textContent = data.state;
+        faultStateElement.dataset.state = data.state;
+
+        if (data.state === "NORMAL") {
+            faultDescriptionElement.textContent =
+                "Device is receiving safe current readings.";
+
+        } else if (data.state === "FAULT_LATCHED") {
+            faultDescriptionElement.textContent =
+                "An overcurrent fault occurred. " +
+                "A safe, fresh reading is needed before reset.";
+
+        } else if (data.state === "OFFLINE") {
+            faultDescriptionElement.textContent =
+                "Sensor readings are stale. " +
+                (data.fault_latched
+                    ? "A previous fault is still latched."
+                    : "Waiting for new readings.");
+
+        } else {
+            faultDescriptionElement.textContent =
+                "Waiting for the first sensor reading.";
+        }
+
+        // Reset is allowed only with a fresh, safe reading.
+        const canReset =
+            data.state === "FAULT_LATCHED" &&
+            data.fault_latched === true &&
+            data.current !== null &&
+            Number(data.current) <= Number(data.current_limit);
+
+        resetFaultButton.disabled =
+            !canReset || resettingFault;
+
+    } catch (error) {
+        faultStateElement.textContent = "API UNAVAILABLE";
+        faultStateElement.dataset.state = "OFFLINE";
+
+        faultDescriptionElement.textContent =
+            "Could not retrieve device status.";
+
+        resetFaultButton.disabled = true;
+
+        console.error("Fault status error:", error);
+    }
+}
+
+
+// Handle manual fault reset
+resetFaultButton.addEventListener("click", async () => {
+    if (resettingFault) return;
+
+    resettingFault = true;
+    resetFaultButton.disabled = true;
+    resetMessageElement.textContent = "Resetting fault...";
+
+    try {
+        const response = await fetch(
+            `${API_URL}/device/reset`,
+            { method: "POST" }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Fault reset failed"
+            );
+        }
+
+        resetMessageElement.textContent = result.message;
+
+    } catch (error) {
+        resetMessageElement.textContent =
+            `Reset failed: ${error.message}`;
+
+    } finally {
+        resettingFault = false;
+        await refreshFaultState();
+    }
+});
+
+
+// Start device-state polling
+refreshFaultState();
+setInterval(refreshFaultState, 2000);

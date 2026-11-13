@@ -376,3 +376,113 @@ footer {
         height: 250px;
     }
 }
+
+/* Fault recovery controls */
+
+#faultRecoveryPanel {
+    margin-top: 20px;
+}
+
+#faultState {
+    font-weight: 700;
+}
+
+#faultState[data-state="NORMAL"] {
+    color: #15803d;
+}
+
+#faultState[data-state="FAULT_LATCHED"] {
+    color: #b45309;
+}
+
+#faultState[data-state="OFFLINE"],
+#faultState[data-state="NO_DATA"] {
+    color: #b91c1c;
+}
+
+#resetFaultButton {
+    background: #14213d;
+    color: white;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#resetFaultButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#resetMessage {
+    margin-top: 12px;
+    min-height: 20px;
+}
+
+/* SafeSocket multi-page navigation */
+
+.main-nav {
+    background: #14213d;
+    color: #ffffff;
+    padding: 18px 24px;
+}
+
+.nav-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.nav-brand {
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.nav-links {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.nav-links a {
+    color: #cbd5e1;
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+.nav-links a:hover,
+.nav-links a:focus-visible {
+    background: #263b64;
+    color: white;
+}
+
+.nav-links a.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+@media (max-width: 700px) {
+    .nav-container {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .nav-links {
+        width: 100%;
+    }
+
+    .nav-links a {
+        padding: 9px 11px;
+    }
+}

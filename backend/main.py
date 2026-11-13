@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 from database import get_current_limit, save_current_limit
 from fastapi import FastAPI, HTTPException, Query
+from fastapi import HTTPException
 
 from database import create_tables, get_connection
 

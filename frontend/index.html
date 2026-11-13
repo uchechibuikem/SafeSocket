@@ -14,6 +14,23 @@
 </head>
 
 <body>
+
+    <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-container">
+            <a href="index.html" class="nav-brand">
+                SafeSocket
+            </a>
+
+            <div class="nav-links">
+                <a href="index.html" class="active" aria-current="page">Dashboard</a>
+                <a href="history.html">History</a>
+                <a href="safety.html">Safety</a>
+                <a href="settings.html">Settings</a>
+                <a href="diagnostics.html">Diagnostics</a>
+            </div>
+        </div>
+    </nav>
+
     <header class="site-header">
         <div class="brand">
             <h1>SafeSocket</h1>
@@ -209,6 +226,31 @@
             FastAPI + ESP32 Prototype
         </p>
     </footer>
+
+    <section class="panel" id="faultRecoveryPanel">
+        <h2>Device Fault Recovery</h2>
+
+        <p>
+            Device State:
+            <strong id="faultState">Checking...</strong>
+        </p>
+
+        <p id="faultDescription">
+            Loading device information...
+        </p>
+
+        <button id="resetFaultButton" type="button" disabled>
+            Reset Software Fault
+        </button>
+
+        <p id="resetMessage" role="status" aria-live="polite"></p>
+
+        <small>
+            This resets the software fault state only.
+            Physical power disconnection is not implemented.
+        </small>
+    </section>
+
 </body>
 
 </html>

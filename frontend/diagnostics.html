@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagnostics | SafeSocket</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-container">
+            <a href="index.html" class="nav-brand">
+                SafeSocket
+            </a>
+
+            <div class="nav-links">
+                <a href="index.html">Dashboard</a>
+                <a href="history.html">History</a>
+                <a href="safety.html">Safety</a>
+                <a href="settings.html">Settings</a>
+                <a href="diagnostics.html" class="active" aria-current="page">Diagnostics</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="diagnostics-page">
+        <header class="diagnostics-heading">
+            <div>
+                <h1>System Diagnostics</h1>
+                <p>
+                    Check API connectivity, sensor freshness
+                    and SafeSocket system health.
+                </p>
+            </div>
+
+            <button id="refreshDiagnostics" type="button">
+                Run Diagnostics
+            </button>
+        </header>
+
+        <p id="diagnosticsMessage" role="status" aria-live="polite">
+            Checking system health...
+        </p>
+
+        <section class="diagnostics-summary" aria-label="System health overview">
+
+            <article class="diagnostics-card">
+                <h2>API Connection</h2>
+                <strong id="diagApi" data-status="unknown">
+                    Checking...
+                </strong>
+                <small>FastAPI backend</small>
+            </article>
+
+            <article class="diagnostics-card">
+                <h2>Sensor Feed</h2>
+                <strong id="diagSensor" data-status="unknown">
+                    Checking...
+                </strong>
+                <small>Reading freshness</small>
+            </article>
+
+            <article class="diagnostics-card">
+                <h2>Software Fault</h2>
+                <strong id="diagFault" data-status="unknown">
+                    Checking...
+                </strong>
+                <small>Persistent fault latch</small>
+            </article>
+
+            <article class="diagnostics-card">
+                <h2>API Response Time</h2>
+                <strong id="diagLatency">--</strong>
+                <small>Measured from your browser</small>
+            </article>
+        </section>
+
+        <section class="diagnostics-panel">
+            <h2>Connection Checks</h2>
+            <p>
+                These checks verify whether individual
+                backend endpoints respond successfully.
+            </p>
+
+            <div class="diagnostics-check-list">
+                <div class="diagnostics-check">
+                    <span>FastAPI Root</span>
+                    <strong id="checkRoot">Pending</strong>
+                </div>
+
+                <div class="diagnostics-check">
+                    <span>Device State API</span>
+                    <strong id="checkDevice">Pending</strong>
+                </div>
+
+                <div class="diagnostics-check">
+                    <span>Latest Reading API</span>
+                    <strong id="checkReading">Pending</strong>
+                </div>
+
+                <div class="diagnostics-check">
+                    <span>Settings API</span>
+                    <strong id="checkSettings">Pending</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="diagnostics-panel">
+            <h2>Sensor Information</h2>
+
+            <dl class="diagnostics-details">
+                <div>
+                    <dt>Last Reading</dt>
+                    <dd id="diagLastReading">--</dd>
+                </div>
+
+                <div>
+                    <dt>Reading Age</dt>
+                    <dd id="diagAge">--</dd>
+                </div>
+
+                <div>
+                    <dt>Current Limit</dt>
+                    <dd id="diagLimit">--</dd>
+                </div>
+
+                <div>
+                    <dt>Last Recorded Current</dt>
+                    <dd id="diagCurrent">--</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="diagnostics-panel">
+            <h2>Troubleshooting</h2>
+
+            <p id="diagRecommendation">
+                Running system checks...
+            </p>
+
+            <p class="diagnostics-note">
+                API availability does not guarantee
+                the ESP32 is connected. Sensor freshness
+                is inferred from received measurements.
+                Database connectivity and physical
+                power switching are not independently tested.
+            </p>
+        </section>
+
+    </main>
+
+    <footer class="history-footer">
+        SafeSocket | System Diagnostics
+    </footer>
+
+    <script src="diagnostics.js"></script>
+</body>
+
+</html>

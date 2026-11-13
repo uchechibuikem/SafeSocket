@@ -2,7 +2,7 @@
 import sqlite3
 from pathlib import Path
 
-# Keep the database inside the backend folder
+# SQLite database location
 DATABASE = Path(__file__).resolve().parent / "safesocket.db"
 
 
@@ -16,7 +16,7 @@ def create_tables():
     connection = get_connection()
     cursor = connection.cursor()
 
-    # Table for electrical measurements
+    # Electrical measurements
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS readings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +28,7 @@ def create_tables():
         )
     """)
 
-    # Table for warning events
+    # Warning history
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS alerts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,7 +37,7 @@ def create_tables():
         )
     """)
 
-    # Table for configurable settings
+    # Configurable settings
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS settings (
             name TEXT PRIMARY KEY,
@@ -45,13 +45,28 @@ def create_tables():
         )
     """)
 
-    # Insert default current limit if none exists
     cursor.execute("""
         INSERT OR IGNORE INTO settings (name, value)
         VALUES ('current_limit', 0.35)
     """)
 
-    # Upgrade existing databases with energy tracking
+    # Persistent software fault state
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS device_state (
+            id INTEGER PRIMARY KEY,
+            fault_latched INTEGER NOT NULL DEFAULT 0,
+            last_fault_at TEXT,
+            last_reset_at TEXT
+        )
+    """)
+
+    cursor.execute("""
+        INSERT OR IGNORE INTO device_state
+        (id, fault_latched)
+        VALUES (1, 0)
+    """)
+
+    # Migration for older databases
     cursor.execute("PRAGMA table_info(readings)")
 
     columns = [
@@ -68,7 +83,6 @@ def create_tables():
     connection.close()
 
 
-# Get the saved current threshold
 def get_current_limit():
     connection = get_connection()
     cursor = connection.cursor()
@@ -84,7 +98,6 @@ def get_current_limit():
     return float(result["value"]) if result else 0.35
 
 
-# Save a new current threshold
 def save_current_limit(limit):
     connection = get_connection()
     cursor = connection.cursor()

@@ -1,134 +1,226 @@
-from fastapi import FastAPI
+
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from datetime import datetime, timezone
-from database import get_current_limit, save_current_limit
-from fastapi import FastAPI, HTTPException, Query
-from fastapi import HTTPException
 
-from database import create_tables, get_connection
+from database import (
+    create_tables,
+    get_connection,
+    get_current_limit,
+    save_current_limit,
+)
 
-app = FastAPI(title="SafeSocket API")
 
-# Allow the frontend to communicate with FastAPI
+# -----------------------------------
+# Application configuration
+# -----------------------------------
+
+app = FastAPI(
+    title="SafeSocket API",
+    version="0.3.0",
+    description="IoT electrical monitoring and software fault detection",
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://127.0.0.1:5500",
-        "http://localhost:5500"
+        "http://localhost:5500",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
+DEVICE_TIMEOUT_SECONDS = 10
+MAX_ENERGY_INTERVAL_SECONDS = 10
 
-# Example threshold 
-CURRENT_LIMIT = 0.35
-
-# Create database tables when the application starts
+# Create and migrate database tables
 create_tables()
 
 
-# Defines the information ESP32 sends
-class SensorReading(BaseModel):
-    voltage: float = Field(ge=0, le=26)
-    current: float = Field(ge=0, le=3.2)
+# -----------------------------------
+# Data models
+# -----------------------------------
 
+class SensorReading(BaseModel):
+    voltage: float = Field(
+        ge=0,
+        le=26,
+        allow_inf_nan=False,
+    )
+
+    current: float = Field(
+        ge=0,
+        le=3.2,
+        allow_inf_nan=False,
+    )
+
+
+class CurrentLimitSetting(BaseModel):
+    current_limit: float = Field(
+        ge=0.05,
+        le=3.2,
+        allow_inf_nan=False,
+    )
+
+
+# -----------------------------------
+# Utility functions
+# -----------------------------------
+
+def parse_timestamp(value):
+    parsed = datetime.fromisoformat(
+        value.replace("Z", "+00:00")
+    )
+
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(
+            tzinfo=timezone.utc
+        )
+
+    return parsed.astimezone(timezone.utc)
+
+
+def calculate_energy(
+    previous,
+    current_power,
+    current_time,
+):
+    if previous is None:
+        return 0.0
+
+    energy_wh = float(previous["energy_wh"])
+
+    previous_time = parse_timestamp(
+        previous["timestamp"]
+    )
+
+    seconds = (
+        current_time - previous_time
+    ).total_seconds()
+
+    if 0 < seconds <= MAX_ENERGY_INTERVAL_SECONDS:
+        average_power = (
+            float(previous["power"]) + current_power
+        ) / 2
+
+        energy_wh += (
+            average_power * seconds / 3600
+        )
+
+    return energy_wh
+
+
+# -----------------------------------
+# Root endpoint
+# -----------------------------------
 
 @app.get("/")
 def home():
-    return {"message": "SafeSocket API is running"}
+    return {
+        "message": "SafeSocket API is running"
+    }
 
 
-# Receive a reading from the ESP32
+# -----------------------------------
+# Sensor readings
+# -----------------------------------
 
 @app.post("/readings")
 def add_reading(reading: SensorReading):
-    # Calculate power in watts
-    power = round(reading.voltage * reading.current, 3)
+    power = round(
+        reading.voltage * reading.current,
+        3
+    )
 
     now = datetime.now(timezone.utc)
     timestamp = now.isoformat()
 
+    current_limit = get_current_limit()
+    warning = reading.current > current_limit
+
     connection = get_connection()
-    cursor = connection.cursor()
 
-    # Get the previous reading
-    cursor.execute("""
-        SELECT power, energy_wh, timestamp
-        FROM readings
-        ORDER BY id DESC
-        LIMIT 1
-    """)
+    try:
+        # Serialize reading updates and fault resets
+        connection.execute("BEGIN IMMEDIATE")
 
-    previous = cursor.fetchone()
+        previous = connection.execute("""
+            SELECT power, energy_wh, timestamp
+            FROM readings
+            ORDER BY id DESC
+            LIMIT 1
+        """).fetchone()
 
-    energy_wh = 0.0
-
-    if previous is not None:
-        energy_wh = previous["energy_wh"]
-
-        previous_time = datetime.fromisoformat(
-            previous["timestamp"]
+        energy_wh = calculate_energy(
+            previous,
+            power,
+            now,
         )
 
-        # Support timestamps from older versions
-        if previous_time.tzinfo is None:
-            previous_time = previous_time.replace(
-                tzinfo=timezone.utc
+        connection.execute("""
+            INSERT INTO readings (
+                voltage,
+                current,
+                power,
+                timestamp,
+                energy_wh
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            reading.voltage,
+            reading.current,
+            power,
+            timestamp,
+            energy_wh,
+        ))
+
+        if warning:
+            state = connection.execute("""
+                SELECT fault_latched
+                FROM device_state
+                WHERE id = 1
+            """).fetchone()
+
+            if state is None:
+                raise RuntimeError(
+                    "Device state is not initialized"
+                )
+
+            already_latched = bool(
+                state["fault_latched"]
             )
 
-        seconds = (now - previous_time).total_seconds()
+            if not already_latched:
+                connection.execute("""
+                    UPDATE device_state
+                    SET fault_latched = 1,
+                        last_fault_at = ?
+                    WHERE id = 1
+                """, (timestamp,))
 
-        # Only accumulate over short, continuous intervals
-        if 0 < seconds <= 10:
-            hours = seconds / 3600
+                connection.execute("""
+                    INSERT INTO alerts (
+                        message,
+                        timestamp
+                    )
+                    VALUES (?, ?)
+                """, (
+                    "Overcurrent detected",
+                    timestamp,
+                ))
 
-            # Average power between two readings
-            average_power = (
-                previous["power"] + power
-            ) / 2
+        connection.commit()
 
-            energy_wh += average_power * hours
+    except Exception:
+        connection.rollback()
+        raise
 
-    # Save the new reading and accumulated energy
-    cursor.execute("""
-        INSERT INTO readings
-        (voltage, current, power, timestamp, energy_wh)
-        VALUES (?, ?, ?, ?, ?)
-    """, (
-        reading.voltage,
-        reading.current,
-        power,
-        timestamp,
-        energy_wh
-    ))
-
-    warning = reading.current > CURRENT_LIMIT
-
-    if warning:
-        cursor.execute("""
-            INSERT INTO alerts (message, timestamp)
-            VALUES (?, ?)
-        """, ("Overcurrent detected", timestamp))
-
-
-    # Latch an overcurrent fault until manually reset
-    if warning:
-        connection.execute("""
-                UPDATE device_state
-                SET fault_latched = 1,
-                    last_fault_at = CASE
-                        WHEN fault_latched = 0 THEN ?
-                        ELSE last_fault_at
-                    END
-                WHERE id = 1
-            """, (timestamp,))
-
-
-    connection.commit()
-    connection.close()
+    finally:
+        connection.close()
 
     return {
         "voltage": reading.voltage,
@@ -136,68 +228,74 @@ def add_reading(reading: SensorReading):
         "power": power,
         "energy_wh": round(energy_wh, 6),
         "warning": warning,
-        "message": "Reading saved successfully"
+        "message": "Reading saved successfully",
     }
 
 
-
-# Get every reading, newest first
 @app.get("/readings")
-def get_readings():
-    connection = get_connection()
-    connection.row_factory = __import__("sqlite3").Row
-    cursor = connection.cursor()
+def get_readings(
+    limit: int = Query(
+        default=100,
+        ge=1,
+        le=1000,
+    )
+):
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM readings
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
 
-    cursor.execute("SELECT * FROM readings ORDER BY id DESC")
-    readings = [dict(row) for row in cursor.fetchall()]
-
-    connection.close()
-    return readings
+    return [dict(row) for row in rows]
 
 
-# Get the latest measurement
 @app.get("/readings/latest")
 def get_latest_reading():
-    connection = get_connection()
-    connection.row_factory = __import__("sqlite3").Row
-    cursor = connection.cursor()
-
-    cursor.execute(
-        "SELECT * FROM readings ORDER BY id DESC LIMIT 1"
-    )
-    reading = cursor.fetchone()
-    connection.close()
+    with get_connection() as connection:
+        reading = connection.execute("""
+            SELECT *
+            FROM readings
+            ORDER BY id DESC
+            LIMIT 1
+        """).fetchone()
 
     if reading is None:
-        return {"message": "No readings available"}
+        return {
+            "message": "No readings available"
+        }
 
     return dict(reading)
 
 
-# Get warning events
+# -----------------------------------
+# Alert history
+# -----------------------------------
+
 @app.get("/alerts")
-def get_alerts():
-    connection = get_connection()
-    connection.row_factory = __import__("sqlite3").Row
-    cursor = connection.cursor()
-
-    cursor.execute("SELECT * FROM alerts ORDER BY id DESC")
-    alerts = [dict(row) for row in cursor.fetchall()]
-
-    connection.close()
-    return alerts
-
-
-# Data model for updating the current threshold
-class CurrentLimitSetting(BaseModel):
-    current_limit: float = Field(
-        ge=0.05,
-        le=3.2,
-        allow_inf_nan=False
+def get_alerts(
+    limit: int = Query(
+        default=30,
+        ge=1,
+        le=1000,
     )
+):
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM alerts
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+    return [dict(row) for row in rows]
 
 
-# Retrieve the current threshold
+# -----------------------------------
+# Current limit settings
+# -----------------------------------
+
 @app.get("/settings")
 def get_settings():
     return {
@@ -205,20 +303,19 @@ def get_settings():
     }
 
 
-# Update the current threshold
 @app.put("/settings")
 def update_settings(setting: CurrentLimitSetting):
     save_current_limit(setting.current_limit)
 
     return {
         "message": "Current limit saved successfully",
-        "current_limit": get_current_limit()
+        "current_limit": get_current_limit(),
     }
 
 
-# A reading is stale after 10 seconds
-DEVICE_TIMEOUT_SECONDS = 10
-
+# -----------------------------------
+# Device monitoring
+# -----------------------------------
 
 def get_device_status_data():
     now = datetime.now(timezone.utc)
@@ -232,12 +329,24 @@ def get_device_status_data():
         """).fetchone()
 
         saved_state = connection.execute("""
-            SELECT fault_latched, last_fault_at, last_reset_at
+            SELECT
+                fault_latched,
+                last_fault_at,
+                last_reset_at
             FROM device_state
             WHERE id = 1
         """).fetchone()
 
-    fault_latched = bool(saved_state["fault_latched"])
+    if saved_state is None:
+        raise HTTPException(
+            status_code=500,
+            detail="Device state not initialized"
+        )
+
+    fault_latched = bool(
+        saved_state["fault_latched"]
+    )
+
     current_limit = get_current_limit()
 
     if latest is None:
@@ -245,32 +354,34 @@ def get_device_status_data():
             "state": "NO_DATA",
             "fault_latched": fault_latched,
             "current_limit": current_limit,
+            "current": None,
+            "age_seconds": None,
             "last_reading": None,
             "last_fault_at": saved_state["last_fault_at"],
-            "last_reset_at": saved_state["last_reset_at"]
+            "last_reset_at": saved_state["last_reset_at"],
         }
 
-    last_time = datetime.fromisoformat(
+    last_time = parse_timestamp(
         latest["timestamp"]
     )
-
-    if last_time.tzinfo is None:
-        last_time = last_time.replace(
-            tzinfo=timezone.utc
-        )
 
     age_seconds = (
         now - last_time
     ).total_seconds()
 
-    if age_seconds > DEVICE_TIMEOUT_SECONDS:
+    current = float(latest["current"])
+
+    if (
+        age_seconds > DEVICE_TIMEOUT_SECONDS
+        or age_seconds < 0
+    ):
         state = "OFFLINE"
 
     elif fault_latched:
         state = "FAULT_LATCHED"
 
-    elif float(latest["current"]) > current_limit:
-        state = "FAULT_LATCHED"
+    elif current > current_limit:
+        state = "OVERCURRENT"
 
     else:
         state = "NORMAL"
@@ -279,11 +390,11 @@ def get_device_status_data():
         "state": state,
         "fault_latched": fault_latched,
         "current_limit": current_limit,
-        "current": float(latest["current"]),
+        "current": current,
         "age_seconds": round(age_seconds, 2),
         "last_reading": latest["timestamp"],
         "last_fault_at": saved_state["last_fault_at"],
-        "last_reset_at": saved_state["last_reset_at"]
+        "last_reset_at": saved_state["last_reset_at"],
     }
 
 
@@ -292,25 +403,76 @@ def get_device_status():
     return get_device_status_data()
 
 
+# -----------------------------------
+# Manual software fault recovery
+# -----------------------------------
+
 @app.post("/device/reset")
 def reset_device_fault():
-    status = get_device_status_data()
+    connection = get_connection()
 
-    if status["state"] in ("OFFLINE", "NO_DATA"):
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot reset without fresh sensor data"
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+
+        state = connection.execute("""
+            SELECT fault_latched
+            FROM device_state
+            WHERE id = 1
+        """).fetchone()
+
+        if state is None:
+            raise HTTPException(
+                status_code=500,
+                detail="Device state not initialized"
+            )
+
+        if not bool(state["fault_latched"]):
+            raise HTTPException(
+                status_code=409,
+                detail="No latched fault to reset"
+            )
+
+        latest = connection.execute("""
+            SELECT current, timestamp
+            FROM readings
+            ORDER BY id DESC
+            LIMIT 1
+        """).fetchone()
+
+        if latest is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot reset without sensor data"
+            )
+
+        now = datetime.now(timezone.utc)
+        reading_time = parse_timestamp(
+            latest["timestamp"]
         )
 
-    if status["current"] > status["current_limit"]:
-        raise HTTPException(
-            status_code=409,
-            detail="Current is still above the configured limit"
-        )
+        age_seconds = (
+            now - reading_time
+        ).total_seconds()
 
-    timestamp = datetime.now(timezone.utc).isoformat()
+        if (
+            age_seconds < 0
+            or age_seconds > DEVICE_TIMEOUT_SECONDS
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot reset without fresh sensor data"
+            )
 
-    with get_connection() as connection:
+        current_limit = get_current_limit()
+
+        if float(latest["current"]) > current_limit:
+            raise HTTPException(
+                status_code=409,
+                detail="Current is still above the configured limit"
+            )
+
+        timestamp = now.isoformat()
+
         connection.execute("""
             UPDATE device_state
             SET fault_latched = 0,
@@ -319,14 +481,26 @@ def reset_device_fault():
         """, (timestamp,))
 
         connection.execute("""
-            INSERT INTO alerts (message, timestamp)
+            INSERT INTO alerts (
+                message,
+                timestamp
+            )
             VALUES (?, ?)
         """, (
             "Software fault latch manually reset",
-            timestamp
+            timestamp,
         ))
+
+        connection.commit()
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 
     return {
         "message": "Software fault reset successfully",
-        "state": "NORMAL"
+        "state": "NORMAL",
     }

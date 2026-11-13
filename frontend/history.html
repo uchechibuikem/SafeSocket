@@ -4,11 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>History | SafeSocket</title>
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+    <!-- Navigation -->
     <nav class="main-nav" aria-label="Main navigation">
         <div class="nav-container">
             <a href="index.html" class="nav-brand">
@@ -25,17 +27,123 @@
         </div>
     </nav>
 
-    <main style="max-width:1200px;margin:40px auto;padding:24px;">
-        <h1>Reading History</h1>
-        <p>Historical electrical readings and
-            energy consumption analytics.</p>
+    <main class="history-page">
 
-        <section class="panel">
-            <h2>History Dashboard</h2>
-            <p>Charts and historical readings
-                will be moved here next.</p>
+        <header class="history-heading">
+            <div>
+                <h1>Reading History</h1>
+                <p>
+                    Explore electrical measurements,
+                    power consumption and energy usage.
+                </p>
+            </div>
+
+            <button id="refreshHistory" type="button">
+                Refresh Data
+            </button>
+        </header>
+
+        <!-- API Status -->
+        <p id="historyStatus" class="history-status" role="status" aria-live="polite">
+            Loading historical readings...
+        </p>
+
+        <!-- Summary Cards -->
+        <section class="history-summary" aria-label="History summary">
+
+            <article class="history-card">
+                <h2>Total Readings</h2>
+                <strong id="totalReadings">--</strong>
+                <small>Records loaded</small>
+            </article>
+
+            <article class="history-card">
+                <h2>Average Power</h2>
+                <strong id="averagePower">--</strong>
+                <small>Watts (W)</small>
+            </article>
+
+            <article class="history-card">
+                <h2>Peak Current</h2>
+                <strong id="peakCurrent">--</strong>
+                <small>Amperes (A)</small>
+            </article>
+
+            <article class="history-card">
+                <h2>Latest Energy</h2>
+                <strong id="latestEnergy">--</strong>
+                <small>Watt-hours (Wh)</small>
+            </article>
         </section>
+
+        <!-- Power Chart -->
+        <section class="history-panel">
+            <div class="history-panel-heading">
+                <div>
+                    <h2>Power Consumption History</h2>
+                    <p>Recorded power measurements over time</p>
+                </div>
+            </div>
+
+            <div class="history-chart-container">
+                <canvas id="historyPowerChart" aria-label="Historical power chart" role="img"></canvas>
+            </div>
+        </section>
+
+        <!-- Readings Table -->
+        <section class="history-panel">
+            <div class="history-panel-heading">
+                <div>
+                    <h2>Historical Readings</h2>
+                    <p>Measurements saved by SafeSocket</p>
+                </div>
+
+                <label for="historyLimit">
+                    Show
+                    <select id="historyLimit">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100" selected>100</option>
+                    </select>
+                    readings
+                </label>
+            </div>
+
+            <div class="history-table-wrapper">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Voltage</th>
+                            <th>Current</th>
+                            <th>Power</th>
+                            <th>Energy</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="historyTableBody">
+                        <tr>
+                            <td colspan="5">
+                                Loading readings...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
     </main>
+
+    <footer class="history-footer">
+        SafeSocket IoT Project | FastAPI + ESP32 Prototype
+    </footer>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+    <!-- History page functionality -->
+    <script src="history.js"></script>
 </body>
 
 </html>

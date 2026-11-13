@@ -1,24 +1,127 @@
 
-// The address of our FastAPI backend
+// SafeSocket backend address
 const API_URL = "http://127.0.0.1:8000";
 
-// This should match CURRENT_LIMIT in main.py
-const CURRENT_LIMIT = 0.35;
+// Refresh dashboard every 2 seconds
+const REFRESH_INTERVAL = 2000;
 
-// Dashboard elements
+// Mark sensor data stale after 10 seconds
+const SENSOR_TIMEOUT = 10000;
+
+// Current threshold comes from the backend
+let currentLimit = null;
+
+// HTML elements
 const voltageElement = document.getElementById("voltage");
 const currentElement = document.getElementById("current");
 const powerElement = document.getElementById("power");
-const statusElement = document.getElementById("deviceStatus");
-const connectionElement = document.getElementById("connectionStatus");
-const lastUpdatedElement = document.getElementById("lastUpdated");
-const readingsTable = document.getElementById("readingsTable");
-const alertsList = document.getElementById("alertsList");
+const energyElement = document.getElementById("energy");
 
-// Create the power graph
-const chart = new Chart(
-    document.getElementById("powerChart"),
-    {
+const connectionElement = document.getElementById(
+    "connectionStatus"
+);
+
+const sensorElement = document.getElementById(
+    "sensorStatus"
+);
+
+const deviceStatus = document.getElementById(
+    "deviceStatus"
+);
+
+const lastUpdated = document.getElementById(
+    "lastUpdated"
+);
+
+const readingsTable = document.getElementById(
+    "readingsTable"
+);
+
+const alertsList = document.getElementById(
+    "alertsList"
+);
+
+const currentLimitDisplay = document.getElementById(
+    "currentLimit"
+);
+
+const settingsForm = document.getElementById(
+    "settingsForm"
+);
+
+const limitInput = document.getElementById(
+    "limitInput"
+);
+
+const settingsMessage = document.getElementById(
+    "settingsMessage"
+);
+
+const saveLimitButton = document.getElementById(
+    "saveLimitButton"
+);
+
+
+// Format ISO timestamps
+function formatTime(timestamp) {
+    if (!timestamp) {
+        return "--";
+    }
+
+    const date = new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) {
+        return "--";
+    }
+
+    return date.toLocaleString();
+}
+
+
+// Format sensor measurements safely
+function formatNumber(value, decimals = 2) {
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) {
+        return "--";
+    }
+
+    return number.toFixed(decimals);
+}
+
+
+// Check how old a reading is
+function isReadingStale(timestamp) {
+    if (!timestamp) {
+        return true;
+    }
+
+    const readingTime = new Date(timestamp).getTime();
+
+    if (Number.isNaN(readingTime)) {
+        return true;
+    }
+
+    const age = Date.now() - readingTime;
+
+    return age > SENSOR_TIMEOUT || age < -SENSOR_TIMEOUT;
+}
+
+
+// Set a status badge
+function setStatus(element, message, type) {
+    element.textContent = message;
+    element.className = `status status-${type}`;
+}
+
+
+// Create chart if Chart.js has loaded
+let powerChart = null;
+
+if (typeof Chart !== "undefined") {
+    const canvas = document.getElementById("powerChart");
+
+    powerChart = new Chart(canvas, {
         type: "line",
 
         data: {
@@ -27,135 +130,227 @@ const chart = new Chart(
                 label: "Power (W)",
                 data: [],
                 borderColor: "#2563eb",
-                backgroundColor: "rgba(37, 99, 235, 0.1)",
+                backgroundColor: "rgba(37, 99, 235, 0.10)",
                 tension: 0.3,
-                fill: true
+                fill: true,
+                pointRadius: 2
             }]
         },
 
         options: {
             responsive: true,
             maintainAspectRatio: false,
+
             scales: {
                 y: {
-                    beginAtZero: true
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: "Power (W)"
+                    }
+                }
+            },
+
+            plugins: {
+                legend: {
+                    display: true
                 }
             }
         }
-    }
-);
-
-
-// Convert a stored UTC timestamp into local time
-function formatTime(timestamp) {
-    if (!timestamp) return "--";
-
-    const date = new Date(timestamp);
-
-    if (isNaN(date.getTime())) {
-        return timestamp;
-    }
-
-    return date.toLocaleString();
+    });
 }
 
 
-// Get readings from FastAPI
-async function loadReadings() {
-    const response = await fetch(`${API_URL}/readings`);
+// Get data from an API endpoint
+async function getData(endpoint) {
+    const controller = new AbortController();
 
-    if (!response.ok) {
-        throw new Error("Could not retrieve readings");
-    }
+    const timeout = setTimeout(() => {
+        controller.abort();
+    }, 5000);
 
-    const readings = await response.json();
+    try {
+        const response = await fetch(
+            `${API_URL}${endpoint}`,
+            { signal: controller.signal }
+        );
 
-    // Show the newest measurement
-    if (readings.length > 0) {
-        const latest = readings[0];
-
-        voltageElement.textContent = latest.voltage.toFixed(2);
-        currentElement.textContent = latest.current.toFixed(3);
-        powerElement.textContent = latest.power.toFixed(2);
-
-        lastUpdatedElement.textContent =
-            "Last reading: " + formatTime(latest.timestamp);
-
-        if (latest.current > CURRENT_LIMIT) {
-            statusElement.textContent =
-                "Warning: Overcurrent detected!";
-            statusElement.className = "warning";
-        } else {
-            statusElement.textContent =
-                "Current within configured limit";
-            statusElement.className = "normal";
+        if (!response.ok) {
+            throw new Error(
+                `${endpoint} returned ${response.status}`
+            );
         }
-    } else {
-        statusElement.textContent = "Waiting for readings...";
-        statusElement.className = "";
+
+        return await response.json();
+
+    } finally {
+        clearTimeout(timeout);
     }
+}
 
-    // Update the recent readings table
-    readingsTable.innerHTML = "";
 
-    if (readings.length === 0) {
+// Retrieve saved settings
+async function loadSettings() {
+    const settings = await getData("/settings");
+
+    currentLimit = Number(settings.current_limit);
+
+    currentLimitDisplay.textContent = formatNumber(
+        currentLimit, 2
+    );
+
+    // Don't overwrite while the user is typing
+    if (document.activeElement !== limitInput) {
+        limitInput.value = currentLimit;
+    }
+}
+
+
+// Display readings
+function displayReadings(readings) {
+    readingsTable.replaceChildren();
+
+    if (!Array.isArray(readings) || readings.length === 0) {
         const row = readingsTable.insertRow();
         const cell = row.insertCell();
-        cell.colSpan = 4;
-        cell.textContent = "No readings yet";
+
+        cell.colSpan = 5;
+        cell.textContent = "No readings available.";
+
+        voltageElement.textContent = "--";
+        currentElement.textContent = "--";
+        powerElement.textContent = "--";
+        energyElement.textContent = "--";
+
+        setStatus(sensorElement, "Waiting", "neutral");
+
+        deviceStatus.textContent =
+            "Waiting for sensor readings...";
+
+        deviceStatus.className = "text-muted";
+
+        lastUpdated.textContent = "Last reading: --";
+
+        if (powerChart) {
+            powerChart.data.labels = [];
+            powerChart.data.datasets[0].data = [];
+            powerChart.update();
+        }
+
+        return;
     }
 
+    const latest = readings[0];
+
+    // Update measurement cards
+    voltageElement.textContent = formatNumber(
+        latest.voltage, 2
+    );
+
+    currentElement.textContent = formatNumber(
+        latest.current, 3
+    );
+
+    powerElement.textContent = formatNumber(
+        latest.power, 3
+    );
+
+    energyElement.textContent = formatNumber(
+        latest.energy_wh, 4
+    );
+
+    lastUpdated.textContent =
+        `Last reading: ${formatTime(latest.timestamp)}`;
+
+    // Check reading freshness before current warnings
+    if (isReadingStale(latest.timestamp)) {
+        setStatus(sensorElement, "Data Stale", "warning");
+
+        deviceStatus.textContent =
+            "No recent sensor data. Check the simulator or ESP32.";
+
+        deviceStatus.className = "text-warning";
+
+    } else if (currentLimit === null) {
+        setStatus(sensorElement, "Receiving Data", "online");
+
+        deviceStatus.textContent =
+            "Readings received. Waiting for current limit settings.";
+
+        deviceStatus.className = "text-muted";
+
+    } else if (Number(latest.current) > currentLimit) {
+        setStatus(sensorElement, "Overcurrent", "warning");
+
+        deviceStatus.textContent =
+            `Warning: Current exceeds ${currentLimit.toFixed(2)} A.`;
+
+        deviceStatus.className = "text-warning";
+
+    } else {
+        setStatus(sensorElement, "Receiving Data", "online");
+
+        deviceStatus.textContent =
+            "Current is within the configured limit.";
+
+        deviceStatus.className = "text-normal";
+    }
+
+    // Display latest 10 readings
     readings.slice(0, 10).forEach(reading => {
         const row = readingsTable.insertRow();
 
-        row.insertCell().textContent =
-            formatTime(reading.timestamp);
+        const values = [
+            formatTime(reading.timestamp),
+            `${formatNumber(reading.voltage, 2)} V`,
+            `${formatNumber(reading.current, 3)} A`,
+            `${formatNumber(reading.power, 3)} W`,
+            `${formatNumber(reading.energy_wh, 4)} Wh`
+        ];
 
-        row.insertCell().textContent =
-            reading.voltage.toFixed(2) + " V";
-
-        row.insertCell().textContent =
-            reading.current.toFixed(3) + " A";
-
-        row.insertCell().textContent =
-            reading.power.toFixed(2) + " W";
+        values.forEach(value => {
+            row.insertCell().textContent = value;
+        });
     });
 
-    // Update graph using the latest 20 readings
-    const chartReadings = readings.slice(0, 20).reverse();
+    // Draw chart in chronological order
+    if (powerChart) {
+        const chartReadings = readings
+            .slice(0, 20)
+            .reverse();
 
-    chart.data.labels = chartReadings.map(
-        reading => formatTime(reading.timestamp)
-    );
+        powerChart.data.labels = chartReadings.map(
+            reading => formatTime(reading.timestamp)
+        );
 
-    chart.data.datasets[0].data = chartReadings.map(
-        reading => reading.power
-    );
+        powerChart.data.datasets[0].data =
+            chartReadings.map(
+                reading => Number(reading.power)
+            );
 
-    chart.update();
+        powerChart.update();
+    }
 }
 
 
-// Get alerts from FastAPI
-async function loadAlerts() {
-    const response = await fetch(`${API_URL}/alerts`);
+// Display saved alert events
+function displayAlerts(alerts) {
+    alertsList.replaceChildren();
 
-    if (!response.ok) {
-        throw new Error("Could not retrieve alerts");
-    }
+    if (!Array.isArray(alerts) || alerts.length === 0) {
+        const message = document.createElement("p");
 
-    const alerts = await response.json();
+        message.className = "muted";
+        message.textContent = "No alerts recorded.";
 
-    alertsList.innerHTML = "";
-
-    if (alerts.length === 0) {
-        alertsList.textContent = "No alerts recorded.";
+        alertsList.appendChild(message);
         return;
     }
 
     alerts.slice(0, 10).forEach(alert => {
-        const box = document.createElement("div");
-        box.className = "alert";
+        const alertBox = document.createElement("div");
+
+        alertBox.className = "alert";
 
         const message = document.createElement("p");
         message.textContent = alert.message;
@@ -163,37 +358,143 @@ async function loadAlerts() {
         const time = document.createElement("small");
         time.textContent = formatTime(alert.timestamp);
 
-        box.appendChild(message);
-        box.appendChild(time);
+        alertBox.appendChild(message);
+        alertBox.appendChild(time);
 
-        alertsList.appendChild(box);
+        alertsList.appendChild(alertBox);
     });
 }
 
 
-// Refresh the dashboard every two seconds
+// Refresh settings, readings and alerts
+let refreshing = false;
+
 async function updateDashboard() {
+    if (refreshing) {
+        return;
+    }
+
+    refreshing = true;
+
     try {
-        await Promise.all([
-            loadReadings(),
-            loadAlerts()
+        // Settings must load before warning comparisons
+        await loadSettings();
+
+        const [readings, alerts] = await Promise.all([
+            getData("/readings?limit=100"),
+            getData("/alerts?limit=30")
         ]);
 
-        connectionElement.textContent = "API Connected";
-        connectionElement.className = "status online";
+        displayReadings(readings);
+        displayAlerts(alerts);
+
+        setStatus(
+            connectionElement,
+            "API Connected",
+            "online"
+        );
 
     } catch (error) {
-        connectionElement.textContent = "API Offline";
-        connectionElement.className = "status offline";
+        setStatus(
+            connectionElement,
+            "API Offline / Error",
+            "offline"
+        );
 
-        statusElement.textContent =
-            "Cannot retrieve monitoring data";
-        statusElement.className = "warning";
+        setStatus(
+            sensorElement,
+            "Unknown",
+            "offline"
+        );
 
-        console.error("Dashboard error:", error);
+        deviceStatus.textContent =
+            "Unable to retrieve monitoring information.";
+
+        deviceStatus.className = "text-warning";
+
+        console.error("Dashboard update failed:", error);
+
+    } finally {
+        refreshing = false;
     }
 }
 
-// Load immediately and repeat every 2 seconds
+
+// Save new current threshold
+settingsForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const newLimit = Number(limitInput.value);
+
+    if (
+        !limitInput.value.trim() ||
+        !Number.isFinite(newLimit) ||
+        newLimit < 0.05 ||
+        newLimit > 3.2
+    ) {
+        settingsMessage.textContent =
+            "Enter a limit between 0.05 and 3.2 A.";
+
+        settingsMessage.className = "text-warning";
+        return;
+    }
+
+    saveLimitButton.disabled = true;
+
+    settingsMessage.textContent = "Saving...";
+    settingsMessage.className = "text-muted";
+
+    try {
+        const response = await fetch(
+            `${API_URL}/settings`,
+            {
+                method: "PUT",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    current_limit: newLimit
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                `Settings update failed: ${response.status}`
+            );
+        }
+
+        const result = await response.json();
+
+        currentLimit = Number(result.current_limit);
+
+        currentLimitDisplay.textContent =
+            formatNumber(currentLimit, 2);
+
+        settingsMessage.textContent =
+            "Current limit saved successfully!";
+
+        settingsMessage.className = "text-normal";
+
+        await updateDashboard();
+
+    } catch (error) {
+        settingsMessage.textContent =
+            "Could not save the current limit.";
+
+        settingsMessage.className = "text-warning";
+
+        console.error("Settings error:", error);
+
+    } finally {
+        saveLimitButton.disabled = false;
+    }
+});
+
+
+// Start polling the backend
 updateDashboard();
-setInterval(updateDashboard, 2000);
+
+setInterval(updateDashboard, REFRESH_INTERVAL);

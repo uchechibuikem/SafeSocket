@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Safety | SafeSocket</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-container">
+            <a href="index.html" class="nav-brand">
+                SafeSocket
+            </a>
+
+            <div class="nav-links">
+                <a href="index.html">Dashboard</a>
+                <a href="history.html">History</a>
+                <a href="safety.html" class="active" aria-current="page">Safety</a>
+                <a href="settings.html">Settings</a>
+                <a href="diagnostics.html">Diagnostics</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="safety-page">
+        <header class="safety-heading">
+            <div>
+                <h1>Safety Centre</h1>
+                <p>
+                    Monitor overcurrent faults,
+                    sensor connectivity and recovery.
+                </p>
+            </div>
+
+            <button id="refreshSafety" type="button">
+                Refresh
+            </button>
+        </header>
+
+        <p id="safetyApiStatus" role="status" aria-live="polite">
+            Connecting to SafeSocket...
+        </p>
+
+        <!-- Device status summary -->
+        <section class="safety-summary" aria-label="Device safety summary">
+
+            <article class="safety-card">
+                <h2>Device State</h2>
+                <strong id="safetyDeviceState" data-state="UNKNOWN">
+                    Checking...
+                </strong>
+                <small id="safetyFaultFlag">
+                    Loading fault state
+                </small>
+            </article>
+
+            <article class="safety-card">
+                <h2>Current Limit</h2>
+                <strong id="safetyCurrentLimit">--</strong>
+                <small>Amperes (A)</small>
+            </article>
+
+            <article class="safety-card">
+                <h2>Latest Current</h2>
+                <strong id="safetyLatestCurrent">--</strong>
+                <small>Amperes (A)</small>
+            </article>
+
+            <article class="safety-card">
+                <h2>Last Reading Age</h2>
+                <strong id="safetyReadingAge">--</strong>
+                <small>Seconds ago</small>
+            </article>
+        </section>
+
+        <!-- Fault recovery -->
+        <section class="safety-panel">
+            <h2>Fault Recovery</h2>
+
+            <p id="safetyDescription">
+                Checking device condition...
+            </p>
+
+            <div class="safety-recovery">
+                <button id="safetyResetButton" type="button" disabled>
+                    Reset Software Fault
+                </button>
+
+                <p id="safetyResetMessage" role="status" aria-live="polite"></p>
+            </div>
+
+            <p class="safety-note">
+                This action only resets the stored
+                software fault state. SafeSocket does
+                not currently disconnect physical power.
+                Reset is blocked when readings are
+                stale or current exceeds the limit.
+            </p>
+        </section>
+
+        <!-- Fault timestamps -->
+        <section class="safety-panel">
+            <h2>Fault Information</h2>
+
+            <dl class="safety-details">
+                <div>
+                    <dt>Last Fault</dt>
+                    <dd id="safetyLastFault">--</dd>
+                </div>
+
+                <div>
+                    <dt>Last Reset</dt>
+                    <dd id="safetyLastReset">--</dd>
+                </div>
+
+                <div>
+                    <dt>Last Sensor Reading</dt>
+                    <dd id="safetyLastReading">--</dd>
+                </div>
+            </dl>
+        </section>
+
+        <!-- Alert history -->
+        <section class="safety-panel">
+            <div class="safety-panel-heading">
+                <div>
+                    <h2>Safety Event History</h2>
+                    <p>
+                        Recent overcurrent warnings
+                        and recovery events.
+                    </p>
+                </div>
+
+                <span id="safetyEventCount">
+                    0 events
+                </span>
+            </div>
+
+            <div id="safetyEvents" class="safety-event-list">
+                <p>Loading events...</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="history-footer">
+        SafeSocket | IoT Safety Monitoring Prototype
+    </footer>
+
+    <script src="safety.js"></script>
+</body>
+
+</html>

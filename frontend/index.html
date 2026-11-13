@@ -5,16 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>SafeSocket | Monitoring Dashboard</title>
-
+    <title>Dashboard | SafeSocket</title>
     <link rel="stylesheet" href="style.css">
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="script.js" defer></script>
 </head>
 
 <body>
-
     <nav class="main-nav" aria-label="Main navigation">
         <div class="nav-container">
             <a href="index.html" class="nav-brand">
@@ -31,226 +26,162 @@
         </div>
     </nav>
 
-    <header class="site-header">
-        <div class="brand">
-            <h1>SafeSocket</h1>
-            <p>Smart Electrical Monitoring System</p>
-        </div>
+    <main class="dashboard-page">
 
-        <div class="header-status">
-            <span id="connectionStatus" class="status status-neutral">
-                Connecting...
-            </span>
-        </div>
-    </header>
-
-    <main class="container">
-        <section class="page-heading">
+        <header class="dashboard-heading">
             <div>
-                <h2>Monitoring Dashboard</h2>
+                <h1>Monitoring Dashboard</h1>
                 <p>
-                    Monitor electrical measurements,
-                    energy usage and warning events.
+                    Live electrical measurements
+                    and SafeSocket system overview.
                 </p>
             </div>
 
-            <span class="mode-label">
-                Prototype Mode
-            </span>
+            <button id="dashboardRefresh" type="button">
+                Refresh
+            </button>
+        </header>
+
+        <p id="dashboardApiStatus" role="status" aria-live="polite">
+            Connecting to SafeSocket...
+        </p>
+
+        <!-- Electrical metrics -->
+        <section class="dashboard-metrics" aria-label="Live electrical measurements">
+
+            <article class="dashboard-card">
+                <h2>Voltage</h2>
+                <strong id="dashVoltage">--</strong>
+                <small>Volts (V)</small>
+            </article>
+
+            <article class="dashboard-card">
+                <h2>Current</h2>
+                <strong id="dashCurrent">--</strong>
+                <small>Amperes (A)</small>
+            </article>
+
+            <article class="dashboard-card">
+                <h2>Power</h2>
+                <strong id="dashPower">--</strong>
+                <small>Watts (W)</small>
+            </article>
+
+            <article class="dashboard-card">
+                <h2>Total Energy</h2>
+                <strong id="dashEnergy">--</strong>
+                <small>Recorded watt-hours (Wh)</small>
+            </article>
         </section>
 
-        <!-- Electrical measurements -->
-        <section class="measurement-grid" aria-label="Electrical measurements">
+        <!-- Device health overview -->
+        <section class="dashboard-panel">
+            <div class="dashboard-panel-heading">
+                <h2>Device Health</h2>
 
-            <article class="card">
-                <h3>Voltage</h3>
-                <p class="metric">
-                    <span id="voltage">--</span>
-                    <span class="unit">V</span>
-                </p>
-                <small>Measured DC voltage</small>
-            </article>
-
-            <article class="card">
-                <h3>Current</h3>
-                <p class="metric">
-                    <span id="current">--</span>
-                    <span class="unit">A</span>
-                </p>
-                <small>Electrical current</small>
-            </article>
-
-            <article class="card">
-                <h3>Power</h3>
-                <p class="metric">
-                    <span id="power">--</span>
-                    <span class="unit">W</span>
-                </p>
-                <small>Instantaneous power</small>
-            </article>
-
-            <article class="card">
-                <h3>Total Energy</h3>
-                <p class="metric">
-                    <span id="energy">--</span>
-                    <span class="unit">Wh</span>
-                </p>
-                <small>Estimated energy consumption</small>
-            </article>
-
-        </section>
-
-        <!-- Monitoring status -->
-        <section class="panel">
-            <div class="panel-heading">
-                <h2>Monitoring Status</h2>
-
-                <span id="sensorStatus" class="status status-neutral">
-                    Waiting
+                <span id="dashDeviceState" class="dashboard-state" data-state="UNKNOWN">
+                    Checking...
                 </span>
             </div>
 
-            <p id="deviceStatus" role="status">
-                Waiting for sensor readings...
+            <p id="dashDeviceDescription">
+                Checking sensor status...
             </p>
 
-            <p id="lastUpdated" class="muted">
-                Last reading: --
-            </p>
-
-            <p class="help-text">
-                Monitoring status does not confirm
-                whether the physical fan is running.
-            </p>
-        </section>
-
-        <!-- Settings -->
-        <section class="panel">
-            <div class="panel-heading">
-                <h2>Current Limit Settings</h2>
-
-                <span class="settings-value">
-                    <span id="currentLimit">--</span> A
-                </span>
-            </div>
-
-            <p class="muted">
-                Set the current threshold used
-                to detect overcurrent warnings.
-            </p>
-
-            <form id="settingsForm">
-                <div class="form-group">
-                    <label for="limitInput">
-                        Current Limit (A)
-                    </label>
-
-                    <input type="number" id="limitInput" min="0.05" max="3.2" step="0.01" required>
+            <div class="dashboard-health-info">
+                <div>
+                    <span>Current Limit</span>
+                    <strong id="dashCurrentLimit">--</strong>
                 </div>
 
-                <button type="submit" id="saveLimitButton">
-                    Save Limit
-                </button>
-            </form>
+                <div>
+                    <span>Last Reading</span>
+                    <strong id="dashLastReading">--</strong>
+                </div>
 
-            <p id="settingsMessage" role="status" aria-live="polite"></p>
+                <div>
+                    <span>Software Fault</span>
+                    <strong id="dashFaultStatus">--</strong>
+                </div>
+            </div>
 
-            <p class="help-text">
-                This setting currently controls
-                software warnings only.
-                Automatic fan shutdown will be
-                implemented with the ESP32.
-            </p>
+            <a href="safety.html" class="dashboard-text-link">
+                Open Safety Centre →
+            </a>
         </section>
 
-        <!-- Power chart -->
-        <section class="panel">
-            <div class="panel-heading">
-                <h2>Power Consumption</h2>
-                <span class="muted">Recent measurements</span>
+        <!-- Compact power graph -->
+        <section class="dashboard-panel">
+            <div class="dashboard-panel-heading">
+                <div>
+                    <h2>Live Power Consumption</h2>
+                    <p>Latest 30 recorded measurements</p>
+                </div>
+
+                <a href="history.html" class="dashboard-text-link">
+                    View History →
+                </a>
             </div>
 
-            <div class="chart-container">
-                <canvas id="powerChart"></canvas>
-            </div>
-        </section>
-
-        <!-- Readings -->
-        <section class="panel">
-            <div class="panel-heading">
-                <h2>Recent Readings</h2>
-                <span class="muted">Latest 10 records</span>
-            </div>
-
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Time</th>
-                            <th>Voltage</th>
-                            <th>Current</th>
-                            <th>Power</th>
-                            <th>Energy</th>
-                        </tr>
-                    </thead>
-
-                    <tbody id="readingsTable">
-                        <tr>
-                            <td colspan="5">
-                                Waiting for readings...
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="dashboard-chart-container">
+                <canvas id="dashboardPowerChart" role="img" aria-label="Power consumption over time">
+                </canvas>
             </div>
         </section>
 
-        <!-- Alerts -->
-        <section class="panel">
-            <div class="panel-heading">
-                <h2>Alert History</h2>
-                <span class="muted">Recent warnings</span>
+        <!-- Latest safety events -->
+        <section class="dashboard-panel">
+            <div class="dashboard-panel-heading">
+                <div>
+                    <h2>Recent Activity</h2>
+                    <p>Latest safety warnings and recovery events</p>
+                </div>
+
+                <a href="safety.html" class="dashboard-text-link">
+                    All Events →
+                </a>
             </div>
 
-            <div id="alertsList" aria-live="polite">
-                <p class="muted">
-                    No alerts recorded.
-                </p>
+            <div id="dashboardEvents" class="dashboard-events">
+                <p>Loading recent events...</p>
             </div>
         </section>
+
+        <!-- Quick access -->
+        <section class="dashboard-panel">
+            <h2>Quick Access</h2>
+
+            <div class="dashboard-quick-links">
+                <a href="history.html">
+                    <strong>History</strong>
+                    <span>Measurements and analytics →</span>
+                </a>
+
+                <a href="safety.html">
+                    <strong>Safety</strong>
+                    <span>Fault detection and recovery →</span>
+                </a>
+
+                <a href="settings.html">
+                    <strong>Settings</strong>
+                    <span>Configure current thresholds →</span>
+                </a>
+
+                <a href="diagnostics.html">
+                    <strong>Diagnostics</strong>
+                    <span>Check system connectivity →</span>
+                </a>
+            </div>
+        </section>
+
     </main>
 
-    <footer>
-        <p>
-            SafeSocket IoT Project |
-            FastAPI + ESP32 Prototype
-        </p>
+    <footer class="history-footer">
+        SafeSocket | IoT Electrical Monitoring Prototype
     </footer>
 
-    <section class="panel" id="faultRecoveryPanel">
-        <h2>Device Fault Recovery</h2>
-
-        <p>
-            Device State:
-            <strong id="faultState">Checking...</strong>
-        </p>
-
-        <p id="faultDescription">
-            Loading device information...
-        </p>
-
-        <button id="resetFaultButton" type="button" disabled>
-            Reset Software Fault
-        </button>
-
-        <p id="resetMessage" role="status" aria-live="polite"></p>
-
-        <small>
-            This resets the software fault state only.
-            Physical power disconnection is not implemented.
-        </small>
-    </section>
-
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script src="dashboard.js"></script>
 </body>
 
 </html>

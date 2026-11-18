@@ -8,18 +8,23 @@ from fastapi.testclient import TestClient
 import database
 
 
+# ------------------------------------
+# Test setup
+# ------------------------------------
+
 @pytest.fixture
 def setup_api(tmp_path, monkeypatch):
     """
-    Use a fresh temporary database for every test.
-    Never write to the real safesocket.db.
+    Each test uses a new temporary SQLite database.
+    The real safesocket.db is not modified.
     """
-    test_database = tmp_path / "test_safesocket.db"
+
+    test_db = tmp_path / "test_safesocket.db"
 
     monkeypatch.setattr(
         database,
         "DATABASE",
-        test_database
+        test_db
     )
 
     database.create_tables()
@@ -40,7 +45,10 @@ def send_reading(client, current, voltage=5.0):
     )
 
 
+# ------------------------------------
 # TEST 1 - API health
+# ------------------------------------
+
 def test_api_health(setup_api):
     client, _ = setup_api
 
@@ -52,7 +60,10 @@ def test_api_health(setup_api):
     )
 
 
+# ------------------------------------
 # TEST 2 - Sensor readings and power
+# ------------------------------------
+
 def test_sensor_reading(setup_api):
     client, _ = setup_api
 
@@ -76,7 +87,10 @@ def test_sensor_reading(setup_api):
     assert latest.json()["power"] == 1.0
 
 
+# ------------------------------------
 # TEST 3 - Energy calculation
+# ------------------------------------
+
 def test_energy_calculation(setup_api):
     _, main = setup_api
 
@@ -90,11 +104,6 @@ def test_energy_calculation(setup_api):
         "energy_wh": 0.0,
         "timestamp": previous_time.isoformat()
     }
-
-    # After one hour with 2 W constant power:
-    # energy should be 2 Wh.
-    # This intentionally uses a short test separately
-    # because the backend rejects gaps > 10 seconds.
 
     current_time = previous_time + timedelta(
         seconds=2
@@ -114,7 +123,10 @@ def test_energy_calculation(setup_api):
     )
 
 
+# ------------------------------------
 # TEST 4 - Configurable current limit
+# ------------------------------------
+
 def test_current_limit_setting(setup_api):
     client, _ = setup_api
 
@@ -127,6 +139,7 @@ def test_current_limit_setting(setup_api):
 
     settings = client.get("/settings")
 
+    assert settings.status_code == 200
     assert settings.json()["current_limit"] == 0.25
 
     response = send_reading(
@@ -138,13 +151,18 @@ def test_current_limit_setting(setup_api):
     assert response.json()["warning"] is True
 
 
+# ------------------------------------
 # TEST 5 - Duplicate fault suppression
+# ------------------------------------
+
 def test_no_duplicate_fault_alerts(setup_api):
     client, _ = setup_api
 
-    send_reading(client, 0.42)
-    send_reading(client, 0.43)
-    send_reading(client, 0.44)
+    for current in [0.42, 0.43, 0.44]:
+        response = send_reading(client, current)
+
+        assert response.status_code == 200
+        assert response.json()["warning"] is True
 
     alerts = client.get("/alerts").json()
 
@@ -160,7 +178,10 @@ def test_no_duplicate_fault_alerts(setup_api):
     assert status["fault_latched"] is True
 
 
+# ------------------------------------
 # TEST 6 - Safe manual fault recovery
+# ------------------------------------
+
 def test_manual_fault_recovery(setup_api):
     client, _ = setup_api
 
@@ -181,34 +202,40 @@ def test_manual_fault_recovery(setup_api):
     assert after["fault_latched"] is False
     assert after["state"] == "NORMAL"
 
-    # Repeated resets must be rejected.
+    # A second reset should be rejected
     second_reset = client.post("/device/reset")
 
     assert second_reset.status_code == 409
 
 
+# ------------------------------------
 # TEST 7 - Unsafe reset is rejected
+# ------------------------------------
+
 def test_unsafe_reset_rejected(setup_api):
     client, _ = setup_api
 
     send_reading(client, 0.42)
 
-    response = client.post("/device/reset")
+    reset = client.post("/device/reset")
 
-    assert response.status_code == 409
+    assert reset.status_code == 409
 
     status = client.get("/device/status").json()
 
     assert status["fault_latched"] is True
 
 
-# TEST 8 - Stale reading detection
+# ------------------------------------
+# TEST 8 - Offline sensor detection
+# ------------------------------------
+
 def test_offline_detection(setup_api):
     client, _ = setup_api
 
     send_reading(client, 0.42)
 
-    old_time = (
+    old_timestamp = (
         datetime.now(timezone.utc)
         - timedelta(seconds=30)
     ).isoformat()
@@ -221,7 +248,7 @@ def test_offline_detection(setup_api):
                 SELECT MAX(id)
                 FROM readings
             )
-        """, (old_time,))
+        """, (old_timestamp,))
 
     response = client.get("/device/status")
 
@@ -232,13 +259,15 @@ def test_offline_detection(setup_api):
     assert status["state"] == "OFFLINE"
     assert status["fault_latched"] is True
 
-    # A stale reading cannot justify recovery.
     reset = client.post("/device/reset")
 
     assert reset.status_code == 409
 
 
+# ------------------------------------
 # TEST 9 - API reading limits
+# ------------------------------------
+
 def test_reading_limit(setup_api):
     client, _ = setup_api
 
@@ -247,11 +276,58 @@ def test_reading_limit(setup_api):
             client,
             current=0.20
         )
+
         assert response.status_code == 200
 
-    response = client.get(
-        "/readings?limit=3"
-    )
+    response = client.get("/readings?limit=3")
 
     assert response.status_code == 200
     assert len(response.json()) == 3
+
+
+# ------------------------------------
+# TEST 10 - Invalid sensor readings
+# ------------------------------------
+
+@pytest.mark.parametrize(
+    "voltage,current",
+    [
+        (-1, 0.20),
+        (30, 0.20),
+        (5.0, -0.10),
+        (5.0, 4.0),
+    ]
+)
+def test_invalid_sensor_readings(
+    setup_api,
+    voltage,
+    current
+):
+    client, _ = setup_api
+
+    response = send_reading(
+        client,
+        current=current,
+        voltage=voltage
+    )
+
+    assert response.status_code == 422
+
+
+# ------------------------------------
+# TEST 11 - Invalid current limit
+# ------------------------------------
+
+@pytest.mark.parametrize(
+    "limit",
+    [0.01, 4.0]
+)
+def test_invalid_current_limit(setup_api, limit):
+    client, _ = setup_api
+
+    response = client.put(
+        "/settings",
+        json={"current_limit": limit}
+    )
+
+    assert response.status_code == 422

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SafeSocket | Monitoring Dashboard</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-container">
+            <a href="index.html" class="nav-brand">
+                SafeSocket
+            </a>
+
+            <div class="nav-links">
+                <a href="index.html" class="active" aria-current="page">Dashboard</a>
+                <a href="history.html">History</a>
+                <a href="safety.html">Safety</a>
+                <a href="settings.html">Settings</a>
+                <a href="diagnostics.html">Diagnostics</a>
+            </div>
+        </div>
+    </nav>
+
+    <header class="site-header">
+        <div class="brand">
+            <h1>SafeSocket</h1>
+            <p>Smart Electrical Monitoring System</p>
+        </div>
+
+        <div class="header-status">
+            <span id="connectionStatus" class="status status-neutral">
+                Connecting...
+            </span>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="page-heading">
+            <div>
+                <h2>Monitoring Dashboard</h2>
+                <p>
+                    Monitor electrical measurements,
+                    energy usage and warning events.
+                </p>
+            </div>
+
+            <span class="mode-label">
+                Prototype Mode
+            </span>
+        </section>
+
+        <!-- Electrical measurements -->
+        <section class="measurement-grid" aria-label="Electrical measurements">
+
+            <article class="card">
+                <h3>Voltage</h3>
+                <p class="metric">
+                    <span id="voltage">--</span>
+                    <span class="unit">V</span>
+                </p>
+                <small>Measured DC voltage</small>
+            </article>
+
+            <article class="card">
+                <h3>Current</h3>
+                <p class="metric">
+                    <span id="current">--</span>
+                    <span class="unit">A</span>
+                </p>
+                <small>Electrical current</small>
+            </article>
+
+            <article class="card">
+                <h3>Power</h3>
+                <p class="metric">
+                    <span id="power">--</span>
+                    <span class="unit">W</span>
+                </p>
+                <small>Instantaneous power</small>
+            </article>
+
+            <article class="card">
+                <h3>Total Energy</h3>
+                <p class="metric">
+                    <span id="energy">--</span>
+                    <span class="unit">Wh</span>
+                </p>
+                <small>Estimated energy consumption</small>
+            </article>
+
+        </section>
+
+        <!-- Monitoring status -->
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Monitoring Status</h2>
+
+                <span id="sensorStatus" class="status status-neutral">
+                    Waiting
+                </span>
+            </div>
+
+            <p id="deviceStatus" role="status">
+                Waiting for sensor readings...
+            </p>
+
+            <p id="lastUpdated" class="muted">
+                Last reading: --
+            </p>
+
+            <p class="help-text">
+                Monitoring status does not confirm
+                whether the physical fan is running.
+            </p>
+        </section>
+
+        <!-- Settings -->
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Current Limit Settings</h2>
+
+                <span class="settings-value">
+                    <span id="currentLimit">--</span> A
+                </span>
+            </div>
+
+            <p class="muted">
+                Set the current threshold used
+                to detect overcurrent warnings.
+            </p>
+
+            <form id="settingsForm">
+                <div class="form-group">
+                    <label for="limitInput">
+                        Current Limit (A)
+                    </label>
+
+                    <input type="number" id="limitInput" min="0.05" max="3.2" step="0.01" required>
+                </div>
+
+                <button type="submit" id="saveLimitButton">
+                    Save Limit
+                </button>
+            </form>
+
+            <p id="settingsMessage" role="status" aria-live="polite"></p>
+
+            <p class="help-text">
+                This setting currently controls
+                software warnings only.
+                Automatic fan shutdown will be
+                implemented with the ESP32.
+            </p>
+        </section>
+
+        <!-- Power chart -->
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Power Consumption</h2>
+                <span class="muted">Recent measurements</span>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="powerChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Readings -->
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Recent Readings</h2>
+                <span class="muted">Latest 10 records</span>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Voltage</th>
+                            <th>Current</th>
+                            <th>Power</th>
+                            <th>Energy</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="readingsTable">
+                        <tr>
+                            <td colspan="5">
+                                Waiting for readings...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Alerts -->
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Alert History</h2>
+                <span class="muted">Recent warnings</span>
+            </div>
+
+            <div id="alertsList" aria-live="polite">
+                <p class="muted">
+                    No alerts recorded.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>
+            SafeSocket IoT Project |
+            FastAPI + ESP32 Prototype
+        </p>
+    </footer>
+
+    <section class="panel" id="faultRecoveryPanel">
+        <h2>Device Fault Recovery</h2>
+
+        <p>
+            Device State:
+            <strong id="faultState">Checking...</strong>
+        </p>
+
+        <p id="faultDescription">
+            Loading device information...
+        </p>
+
+        <button id="resetFaultButton" type="button" disabled>
+            Reset Software Fault
+        </button>
+
+        <p id="resetMessage" role="status" aria-live="polite"></p>
+
+        <small>
+            This resets the software fault state only.
+            Physical power disconnection is not implemented.
+        </small>
+    </section>
+
+</body>
+
+</html>

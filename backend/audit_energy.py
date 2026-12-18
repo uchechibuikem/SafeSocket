@@ -29,12 +29,18 @@ def parse_timestamp(value):
 
 def audit_energy():
     with get_connection() as connection:
-        readings = connection.execute("""
-            SELECT id, voltage, current, power,
-                   energy_wh, timestamp
-            FROM readings
-            ORDER BY id ASC
-        """).fetchall()
+       readings = connection.execute("""
+    SELECT id, voltage, current, power,
+           energy_wh, timestamp
+    FROM (
+        SELECT id, voltage, current, power,
+               energy_wh, timestamp
+        FROM readings
+        ORDER BY id DESC
+        LIMIT 100
+    )
+    ORDER BY id ASC
+""").fetchall()
 
     if not readings:
         print("No readings available for auditing.")

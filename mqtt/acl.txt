@@ -1,0 +1,6 @@
+
+user safesocket_publisher
+topic write safesocket/device1/readings
+
+user safesocket_consumer
+topic read safesocket/device1/readings

@@ -1,0 +1,46 @@
+name: safesocket
+
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/safesocket.db:/app/safesocket.db
+    restart: unless-stopped
+
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:5500:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt/passwd:/mosquitto/config/passwd:ro
+      - ./mqtt/acl.txt:/mosquitto/config/acl.txt:ro
+    restart: unless-stopped
+
+  mqtt-consumer:
+    build:
+      context: ./backend
+    command: python -u mqtt_consumer.py
+    environment:
+      MQTT_BROKER: mosquitto
+      MQTT_PORT: "1883"
+      MQTT_USERNAME: safesocket_consumer
+      MQTT_PASSWORD: ${MQTT_CONSUMER_PASSWORD:?Set MQTT_CONSUMER_PASSWORD in .env}
+      API_URL: http://backend:8000/readings
+    depends_on:
+      - mosquitto
+      - backend
+    restart: unless-stopped

@@ -1,3 +1,4 @@
+
 # Python virtual environments
 .venv/
 venv/
@@ -15,7 +16,13 @@ __pycache__/
 # Environment variables
 .env
 .env.*
+!.env.example
 
 # IDE files
 .idea/
 .vscode/
+
+# MQTT credentials and local configuration
+mqtt/passwd
+mqtt/config/passwords
+mqtt/mosquitto.local.conf

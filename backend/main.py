@@ -1,3 +1,7 @@
+import os
+import secrets
+
+from fastapi import Depends, Header
 
 from datetime import datetime, timezone
 
@@ -38,8 +42,32 @@ DEVICE_TIMEOUT_SECONDS = 10
 MAX_ENERGY_INTERVAL_SECONDS = 10
 
 # Create and migrate database tables
-create_tables()
 
+create_tables()
+def verify_device_key(
+    x_device_key: str | None = Header(default=None)
+):
+    expected_key = os.getenv("DEVICE_API_KEY")
+
+    if not expected_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Device authentication is not configured"
+        )
+
+    if (
+        x_device_key is None
+        or not secrets.compare_digest(
+            x_device_key,
+            expected_key
+        )
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid device credentials"
+        )
+
+    return True
 
 # -----------------------------------
 # Data models
@@ -128,9 +156,11 @@ def home():
 # -----------------------------------
 # Sensor readings
 # -----------------------------------
-
 @app.post("/readings")
-def add_reading(reading: SensorReading):
+def add_reading(
+    reading: SensorReading,
+    authenticated: bool = Depends(verify_device_key)
+):
     power = round(
         reading.voltage * reading.current,
         3

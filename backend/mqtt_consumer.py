@@ -18,7 +18,7 @@ API_URL = os.getenv(
 
 USERNAME = os.environ["MQTT_USERNAME"]
 PASSWORD = os.environ["MQTT_PASSWORD"]
-
+DEVICE_API_KEY = os.environ["DEVICE_API_KEY"]
 
 def on_connect(client, userdata, flags, reason_code, properties):
     if reason_code.is_failure:
@@ -46,10 +46,13 @@ def on_message(client, userdata, message):
         }
 
         response = requests.post(
-            API_URL,
-            json=reading,
-            timeout=5
-        )
+    API_URL,
+    json=reading,
+    headers={
+        "X-Device-Key": DEVICE_API_KEY
+    },
+    timeout=5
+)
 
         response.raise_for_status()
 

@@ -8,6 +8,8 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./backend/safesocket.db:/app/safesocket.db
+    environment:
+      DEVICE_API_KEY: ${DEVICE_API_KEY:?Set DEVICE_API_KEY in .env}
     restart: unless-stopped
 
   frontend:
@@ -40,6 +42,7 @@ services:
       MQTT_USERNAME: safesocket_consumer
       MQTT_PASSWORD: ${MQTT_CONSUMER_PASSWORD:?Set MQTT_CONSUMER_PASSWORD in .env}
       API_URL: http://backend:8000/readings
+      DEVICE_API_KEY: ${DEVICE_API_KEY:?Set DEVICE_API_KEY in .env}
     depends_on:
       - mosquitto
       - backend

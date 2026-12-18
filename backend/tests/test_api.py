@@ -1,4 +1,4 @@
-
+import os
 import importlib
 from datetime import datetime, timedelta, timezone
 
@@ -12,11 +12,12 @@ import database
 # Test setup
 # ------------------------------------
 
+
 @pytest.fixture
 def setup_api(tmp_path, monkeypatch):
     """
-    Each test uses a new temporary SQLite database.
-    The real safesocket.db is not modified.
+    Each test uses a temporary SQLite database
+    and a test-only device API key.
     """
 
     test_db = tmp_path / "test_safesocket.db"
@@ -27,6 +28,12 @@ def setup_api(tmp_path, monkeypatch):
         test_db
     )
 
+    # Configure authentication for automated tests
+    monkeypatch.setenv(
+        "DEVICE_API_KEY",
+        "safesocket-local-test-key"
+    )
+
     database.create_tables()
 
     main = importlib.import_module("main")
@@ -35,14 +42,20 @@ def setup_api(tmp_path, monkeypatch):
         yield client, main
 
 
+
+
 def send_reading(client, current, voltage=5.0):
     return client.post(
         "/readings",
         json={
             "voltage": voltage,
             "current": current
+        },
+        headers={
+            "X-Device-Key": os.environ["DEVICE_API_KEY"]
         }
     )
+
 
 
 # ------------------------------------
@@ -331,3 +344,49 @@ def test_invalid_current_limit(setup_api, limit):
     )
 
     assert response.status_code == 422
+
+
+# ------------------------------------
+# TEST 12 - Missing device API key
+# ------------------------------------
+
+def test_missing_device_key(setup_api):
+    client, _ = setup_api
+
+    response = client.post(
+        "/readings",
+        json={"voltage": 5.0, "current": 0.2}
+    )
+
+    assert response.status_code == 401
+
+
+# ------------------------------------
+# TEST 13 - Incorrect device API key
+# ------------------------------------
+
+def test_invalid_device_key(setup_api):
+    client, _ = setup_api
+
+    response = client.post(
+        "/readings",
+        json={"voltage": 5.0, "current": 0.2},
+        headers={"X-Device-Key": "incorrect-key"}
+    )
+
+    assert response.status_code == 401
+
+
+# ------------------------------------
+# TEST 14 - Valid device API key
+# ------------------------------------
+
+def test_valid_device_key(setup_api):
+    client, _ = setup_api
+
+    response = send_reading(
+        client,
+        current=0.20
+    )
+
+    assert response.status_code == 200

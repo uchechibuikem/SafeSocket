@@ -2,3 +2,8 @@ fastapi
 uvicorn
 paho-mqtt>=2.0,<3.0
 requests>=2.32,<3.0
+
+pwdlib[argon2]>=0.2,<1.0
+itsdangerous>=2.2,<3.0
+
+

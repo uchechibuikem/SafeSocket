@@ -1,7 +1,7 @@
 
 // SafeSocket - Diagnostics Page
 
-const DIAG_API_URL = "http://127.0.0.1:8000";
+const DIAG_API_URL = window.SafeSocketAuth.apiBase;
 const DIAG_REFRESH_MS = 5000;
 const DIAG_TIMEOUT_MS = 5000;
 
@@ -58,6 +58,7 @@ async function checkEndpoint(path) {
             `${DIAG_API_URL}${path}`,
             {
                 signal: controller.signal,
+                credentials: "include",
                 cache: "no-store"
             }
         );
@@ -330,3 +331,10 @@ refreshButton.addEventListener(
 // Initial check and periodic updates
 runDiagnostics();
 setInterval(runDiagnostics, DIAG_REFRESH_MS);
+
+// SafeSocket page restore refresh
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+        runDiagnostics();
+    }
+});

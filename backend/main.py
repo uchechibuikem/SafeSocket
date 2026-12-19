@@ -84,6 +84,30 @@ def require_admin(request: Request):
     """
     return get_logged_in_user(request)
 
+def require_trusted_origin(request: Request):
+    """Reject state-changing requests from untrusted origins."""
+
+    configured_origins = os.getenv(
+        "TRUSTED_BROWSER_ORIGINS",
+        "http://127.0.0.1:5500,http://localhost:5500"
+    )
+
+    allowed_origins = {
+        origin.strip()
+        for origin in configured_origins.split(",")
+        if origin.strip()
+    }
+
+    request_origin = request.headers.get("origin")
+
+    if request_origin not in allowed_origins:
+        raise HTTPException(
+            status_code=403,
+            detail="Untrusted or missing request origin"
+        )
+
+    return True
+
 # -----------------------------------
 # Data models
 # -----------------------------------
@@ -348,7 +372,7 @@ def get_settings():
     }
 
 
-@app.put("/settings", dependencies=[Depends(require_admin)])
+@app.put("/settings",dependencies=[Depends(require_admin), Depends(require_trusted_origin) ])
 def update_settings(setting: CurrentLimitSetting):
     save_current_limit(setting.current_limit)
 
@@ -452,7 +476,7 @@ def get_device_status():
 # Manual software fault recovery
 # -----------------------------------
 
-@app.post("/device/reset", dependencies=[Depends(require_admin)])
+@app.post( "/device/reset", dependencies=[  Depends(require_admin), Depends(require_trusted_origin)  ])
 def reset_device_fault():
     connection = get_connection()
 

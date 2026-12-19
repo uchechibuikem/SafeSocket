@@ -2,7 +2,7 @@
 // SafeSocket - Dashboard
 // Live system overview
 
-const DASH_API_URL = "http://127.0.0.1:8000";
+const DASH_API_URL = window.SafeSocketAuth.apiBase;
 const DASH_REFRESH_MS = 2000;
 
 let dashboardChart = null;
@@ -43,7 +43,10 @@ function dashDate(value) {
 async function dashFetch(path) {
     const response = await fetch(
         `${DASH_API_URL}${path}`,
-        { cache: "no-store" }
+        {
+            credentials: "include",
+            cache: "no-store"
+        }
     );
 
     if (!response.ok) {
@@ -393,3 +396,10 @@ dashElement("dashboardRefresh")
 
 refreshDashboard();
 setInterval(refreshDashboard, DASH_REFRESH_MS);
+
+// SafeSocket page restore refresh
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+        refreshDashboard();
+    }
+});

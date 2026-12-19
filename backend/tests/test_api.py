@@ -16,81 +16,42 @@ import database
 
 @pytest.fixture
 def setup_api(tmp_path, monkeypatch):
-    """
-    Each test uses a temporary SQLite database
-    and a test-only device API key.
-    """
-
+    """Use isolated SQLite data and test-only administrator credentials."""
     test_db = tmp_path / "test_safesocket.db"
+    monkeypatch.setattr(database, "DATABASE", test_db)
 
-    monkeypatch.setattr(
-        database,
-        "DATABASE",
-        test_db
-    )
-
-    monkeypatch.setenv(
-        "ADMIN_USERNAME",
-        "admin"
-    )
-
+    monkeypatch.setenv("DEVICE_API_KEY", "safesocket-local-test-key")
+    monkeypatch.setenv("ADMIN_USERNAME", "admin")
     monkeypatch.setenv(
         "ADMIN_PASSWORD_HASH",
-        hash_password("test-admin-password-123")
+        hash_password("test-admin-password-123"),
     )
-
     monkeypatch.setenv(
         "SESSION_SECRET_KEY",
-        "test-only-session-secret-key-123456789012345"
+        "test-only-session-secret-key-123456789012345",
     )
-
+    monkeypatch.setenv("COOKIE_SECURE", "false")
     monkeypatch.setenv(
-        "COOKIE_SECURE",
-        "false"
-    )
-
-    # Configure authentication for automated tests
-    monkeypatch.setenv(
-        "DEVICE_API_KEY",
-        "safesocket-local-test-key"
+        "TRUSTED_BROWSER_ORIGINS",
+        "http://127.0.0.1:5500,http://localhost:5500",
     )
 
     database.create_tables()
-
     main = importlib.import_module("main")
 
     with TestClient(main.app) as client:
+        # Every request made by this client now carries a trusted Origin.
+        client.headers.update({"Origin": "http://127.0.0.1:5500"})
+
         response = client.post(
             "/auth/login",
             json={
                 "username": "admin",
-                "password": "test-admin-password-123"
-            }
+                "password": "test-admin-password-123",
+            },
         )
-
-        assert response.status_code == 200
+        assert response.status_code == 200, response.text
         yield client, main
-
-        monkeypatch.setenv(
-        "ADMIN_USERNAME",
-        "admin"
-    )
-
-    monkeypatch.setenv(
-        "ADMIN_PASSWORD_HASH",
-        hash_password("test-admin-password-123")
-    )
-
-    monkeypatch.setenv(
-        "SESSION_SECRET_KEY",
-        "test-only-session-secret-key-123456789012345"
-    )
-
-    monkeypatch.setenv(
-        "COOKIE_SECURE",
-        "false"
-    )
-
 
 
 def send_reading(client, current, voltage=5.0):
@@ -465,3 +426,21 @@ def test_dashboard_requires_login(
         )
 
     assert response.status_code == 401
+
+@pytest.mark.parametrize(
+    "method, path, payload",
+    [
+        ("PUT", "/settings", {"current_limit": 1.5}),
+        ("POST", "/device/reset", None),
+    ],
+)
+def test_untrusted_origin_rejected(setup_api, method, path, payload):
+    """A signed-in administrator cannot submit an untrusted-origin request."""
+    client, _ = setup_api
+    response = client.request(
+        method,
+        path,
+        headers={"Origin": "https://untrusted.example"},
+        json=payload,
+    )
+    assert response.status_code == 403

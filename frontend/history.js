@@ -1,7 +1,7 @@
 
 // SafeSocket - History Page
 
-const HISTORY_API_URL = "http://127.0.0.1:8000";
+const HISTORY_API_URL = window.SafeSocketAuth.apiBase;
 
 const historyStatus = document.getElementById("historyStatus");
 const historyTableBody = document.getElementById("historyTableBody");
@@ -35,9 +35,11 @@ async function loadHistory() {
     try {
         const response = await fetch(
             `${HISTORY_API_URL}/readings?limit=${limit}`,
-            { cache: "no-store" }
+            {
+                credentials: "include",
+                cache: "no-store"
+            }
         );
-
         if (!response.ok) {
             throw new Error(`API returned HTTP ${response.status}`);
         }
@@ -261,3 +263,12 @@ historyLimit.addEventListener(
 
 // Load readings when page opens
 loadHistory();
+
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+        loadHistory();
+    }
+});
+
+
+

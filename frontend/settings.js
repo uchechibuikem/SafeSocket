@@ -1,82 +1,69 @@
-
 // SafeSocket - Settings Page
+// Administrator-authenticated API requests
 
-const SETTINGS_API_URL = "http://127.0.0.1:8000";
+const SETTINGS_API_URL = window.SafeSocketAuth
+    ? window.SafeSocketAuth.apiBase
+    : "http://127.0.0.1:8000";
+
 const DEFAULT_CURRENT_LIMIT = 0.35;
 const MIN_CURRENT_LIMIT = 0.05;
 const MAX_CURRENT_LIMIT = 3.2;
 
-const settingsForm =
-    document.getElementById("deviceSettingsForm");
-
-const currentInput =
-    document.getElementById("settingsCurrentInput");
-
-const savedLimit =
-    document.getElementById("savedCurrentLimit");
-
-const settingsMessage =
-    document.getElementById("settingsMessage");
-
-const apiStatus =
-    document.getElementById("settingsApiStatus");
-
-const saveButton =
-    document.getElementById("saveSettingsButton");
-
-const defaultButton =
-    document.getElementById("defaultSettingsButton");
+const settingsForm = document.getElementById("deviceSettingsForm");
+const currentInput = document.getElementById("settingsCurrentInput");
+const savedLimit = document.getElementById("savedCurrentLimit");
+const settingsMessage = document.getElementById("settingsMessage");
+const apiStatus = document.getElementById("settingsApiStatus");
+const saveButton = document.getElementById("saveSettingsButton");
+const defaultButton = document.getElementById("defaultSettingsButton");
 
 let saving = false;
 
-
-// Display feedback
 function showMessage(message, type = "info") {
     settingsMessage.textContent = message;
     settingsMessage.dataset.type = type;
 }
 
-
-// Fetch saved settings
 async function loadDeviceSettings() {
     try {
         apiStatus.textContent = "Loading settings...";
 
         const response = await fetch(
             `${SETTINGS_API_URL}/settings`,
-            { cache: "no-store" }
+            {
+                method: "GET",
+                credentials: "include",
+                cache: "no-store"
+            }
         );
 
         if (!response.ok) {
-            throw new Error(
-                `HTTP ${response.status}`
-            );
+            if (response.status === 401) {
+                window.location.replace("login.html");
+                return;
+            }
+
+            throw new Error(`HTTP ${response.status}`);
         }
 
         const data = await response.json();
-
         const limit = Number(data.current_limit);
 
         if (!Number.isFinite(limit)) {
-            throw new Error(
-                "Invalid current limit returned by API"
-            );
+            throw new Error("Invalid current limit returned by API");
         }
 
-        savedLimit.textContent =
-            `${limit.toFixed(2)} A`;
-
+        savedLimit.textContent = `${limit.toFixed(2)} A`;
         currentInput.value = limit;
 
-        apiStatus.textContent =
-            "Connected to SafeSocket API";
+        apiStatus.textContent = "Connected to SafeSocket API";
 
     } catch (error) {
         apiStatus.textContent =
             `Unable to load settings: ${error.message}`;
 
         showMessage(
-            "Check that the FastAPI backend is running.",
+            "Unable to load settings. Check your connection and session.",
             "error"
         );
 
@@ -84,8 +71,6 @@ async function loadDeviceSettings() {
     }
 }
 
-
-// Validate and save the current limit
 async function saveDeviceSettings(limit) {
     if (
         !Number.isFinite(limit) ||
@@ -93,8 +78,7 @@ async function saveDeviceSettings(limit) {
         limit > MAX_CURRENT_LIMIT
     ) {
         showMessage(
-            "Enter a current limit between " +
-            "0.05 A and 3.20 A.",
+            "Enter a current limit between 0.05 A and 3.20 A.",
             "error"
         );
         return;
@@ -113,6 +97,8 @@ async function saveDeviceSettings(limit) {
             `${SETTINGS_API_URL}/settings`,
             {
                 method: "PUT",
+                credentials: "include",
+                cache: "no-store",
                 headers: {
                     "Content-Type": "application/json"
                 },
@@ -123,10 +109,16 @@ async function saveDeviceSettings(limit) {
         );
 
         if (!response.ok) {
+            if (response.status === 401) {
+                window.location.replace("login.html");
+                return;
+            }
+
             let errorMessage = `HTTP ${response.status}`;
 
             try {
                 const result = await response.json();
+
                 if (typeof result.detail === "string") {
                     errorMessage = result.detail;
                 }
@@ -137,12 +129,14 @@ async function saveDeviceSettings(limit) {
             throw new Error(errorMessage);
         }
 
-        const saved = await response.json();
-
-        // Read settings again to confirm persistence
+        // Verify that the database persisted the updated limit
         const check = await fetch(
             `${SETTINGS_API_URL}/settings`,
-            { cache: "no-store" }
+            {
+                method: "GET",
+                credentials: "include",
+                cache: "no-store"
+            }
         );
 
         if (!check.ok) {
@@ -152,9 +146,7 @@ async function saveDeviceSettings(limit) {
         }
 
         const verified = await check.json();
-
-        const actualLimit =
-            Number(verified.current_limit);
+        const actualLimit = Number(verified.current_limit);
 
         if (
             !Number.isFinite(actualLimit) ||
@@ -193,8 +185,6 @@ async function saveDeviceSettings(limit) {
     }
 }
 
-
-// Handle form submission
 settingsForm.addEventListener("submit", event => {
     event.preventDefault();
 
@@ -206,17 +196,18 @@ settingsForm.addEventListener("submit", event => {
     saveDeviceSettings(Number(currentInput.value));
 });
 
-
-// Restore the default limit
 defaultButton.addEventListener("click", () => {
     currentInput.value = DEFAULT_CURRENT_LIMIT;
 
     showMessage(
-        "Default selected. Click Save Settings " +
-        "to apply 0.35 A."
+        "Default selected. Click Save Settings to apply 0.35 A."
     );
 });
 
-
-// Load when the page opens
 loadDeviceSettings();
+// SafeSocket page restore refresh
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+        loadDeviceSettings();
+    }
+});

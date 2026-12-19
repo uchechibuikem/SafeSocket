@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sign in | SafeSocket</title>
+
+    <link rel="stylesheet" href="/style.css?v=5">
+</head>
+
+<body class="login-page">
+
+    <main class="login-shell">
+        <section class="login-card">
+
+            <div class="login-icon">⚡</div>
+
+            <p class="login-eyebrow">
+                CONNECTED ELECTRICAL SAFETY
+            </p>
+
+            <h1>Welcome to SafeSocket</h1>
+
+            <p class="login-description">
+                Sign in to view live electrical
+                measurements, alerts and device controls.
+            </p>
+
+            <form id="loginForm">
+
+                <label for="username">
+                    Administrator username
+                </label>
+
+                <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+
+                <label for="password">
+                    Password
+                </label>
+
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+                <button id="loginButton" type="submit">
+                    Sign in securely
+                </button>
+
+                <p id="loginMessage" role="status" aria-live="polite"></p>
+
+            </form>
+
+            <p class="login-footnote">
+                Local IoT monitoring prototype.
+                Software controls do not replace
+                physical electrical protection.
+            </p>
+
+        </section>
+    </main>
+
+    <script src="login.js"></script>
+
+</body>
+
+</html>

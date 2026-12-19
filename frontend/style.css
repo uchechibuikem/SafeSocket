@@ -1559,3 +1559,172 @@ footer {
         padding: 18px;
     }
 }
+
+/* SafeSocket authentication */
+
+html.auth-checking body {
+    visibility: hidden;
+}
+
+.nav-logout {
+    padding: 8px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.nav-logout:hover {
+    background: rgba(99, 123, 153, 0.15);
+}
+
+/* Login page */
+
+.login-page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(140deg,
+            #0d1b32,
+            #18385d 60%,
+            #236b79);
+    padding: 24px;
+}
+
+.login-shell {
+    width: min(100%, 460px);
+}
+
+.login-card {
+    background: #ffffff;
+    padding: 38px;
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .24);
+    color: #172033;
+}
+
+.login-icon {
+    font-size: 30px;
+    background: #e6f4f6;
+    border-radius: 12px;
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+}
+
+.login-eyebrow {
+    color: #207d8d;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    margin: 20px 0 8px;
+}
+
+.login-card h1 {
+    font-size: 28px;
+    line-height: 1.2;
+    margin: 0 0 12px;
+}
+
+.login-description {
+    color: #526179;
+    margin: 0 0 26px;
+}
+
+.login-card form {
+    display: grid;
+    gap: 10px;
+}
+
+.login-card label {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.login-card input {
+    width: 100%;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border: 1px solid #b9c9d8;
+    border-radius: 9px;
+    font: inherit;
+}
+
+.login-card input:focus {
+    outline: 2px solid #23849b;
+    outline-offset: 1px;
+}
+
+.login-card button[type="submit"] {
+    padding: 13px 15px;
+    border: 0;
+    border-radius: 9px;
+    background: #146780;
+    color: white;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.login-card button:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+#loginMessage {
+    min-height: 1.4em;
+    font-size: 13px;
+    color: #b42318;
+}
+
+.login-footnote {
+    color: #66758a;
+    font-size: 12px;
+    margin: 24px 0 0;
+}
+
+@media (max-width: 520px) {
+    .login-card {
+        padding: 26px 20px;
+    }
+}
+
+/* SafeSocket logout button */
+
+/* SafeSocket logout button */
+
+.nav-links .nav-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    background-color: #dc3545;
+    color: #ffffff;
+    border: 1px solid #dc3545;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.nav-links .nav-logout:hover {
+    background-color: #b02a37;
+    border-color: #b02a37;
+    transform: translateY(-2px);
+}
+
+.nav-links .nav-logout:focus-visible {
+    outline: 3px solid #fca5a5;
+    outline-offset: 3px;
+}
+
+.nav-links .nav-logout:active {
+    transform: translateY(0);
+}

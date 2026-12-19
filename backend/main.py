@@ -16,6 +16,14 @@ from database import (
     save_current_limit,
 )
 
+from fastapi import Request, Response
+from itsdangerous import (
+    URLSafeTimedSerializer,
+    BadSignature,
+    SignatureExpired,
+)
+
+from auth import verify_password
 
 # -----------------------------------
 # Application configuration
@@ -68,6 +76,13 @@ def verify_device_key(
         )
 
     return True
+
+def require_admin(request: Request):
+    """
+    Require a valid administrator session
+    before accessing dashboard endpoints.
+    """
+    return get_logged_in_user(request)
 
 # -----------------------------------
 # Data models
@@ -262,7 +277,7 @@ def add_reading(
     }
 
 
-@app.get("/readings")
+@app.get("/readings", dependencies=[Depends(require_admin)])
 def get_readings(
     limit: int = Query(
         default=100,
@@ -281,7 +296,7 @@ def get_readings(
     return [dict(row) for row in rows]
 
 
-@app.get("/readings/latest")
+@app.get("/readings/latest", dependencies=[Depends(require_admin)])
 def get_latest_reading():
     with get_connection() as connection:
         reading = connection.execute("""
@@ -303,7 +318,7 @@ def get_latest_reading():
 # Alert history
 # -----------------------------------
 
-@app.get("/alerts")
+@app.get("/alerts", dependencies=[Depends(require_admin)])
 def get_alerts(
     limit: int = Query(
         default=30,
@@ -326,14 +341,14 @@ def get_alerts(
 # Current limit settings
 # -----------------------------------
 
-@app.get("/settings")
+@app.get("/settings", dependencies=[Depends(require_admin)])
 def get_settings():
     return {
         "current_limit": get_current_limit()
     }
 
 
-@app.put("/settings")
+@app.put("/settings", dependencies=[Depends(require_admin)])
 def update_settings(setting: CurrentLimitSetting):
     save_current_limit(setting.current_limit)
 
@@ -428,7 +443,7 @@ def get_device_status_data():
     }
 
 
-@app.get("/device/status")
+@app.get("/device/status", dependencies=[Depends(require_admin)])
 def get_device_status():
     return get_device_status_data()
 
@@ -437,7 +452,7 @@ def get_device_status():
 # Manual software fault recovery
 # -----------------------------------
 
-@app.post("/device/reset")
+@app.post("/device/reset", dependencies=[Depends(require_admin)])
 def reset_device_fault():
     connection = get_connection()
 
@@ -534,3 +549,132 @@ def reset_device_fault():
         "message": "Software fault reset successfully",
         "state": "NORMAL",
     }
+
+# ------------------------------------
+# Administrator authentication
+# ------------------------------------
+
+SESSION_COOKIE = "safesocket_session"
+SESSION_MAX_AGE = 3600
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+def get_session_serializer():
+    secret = os.getenv("SESSION_SECRET_KEY")
+
+    if not secret or len(secret) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="Session authentication is not configured"
+        )
+
+    return URLSafeTimedSerializer(
+        secret,
+        salt="safesocket-admin-session"
+    )
+
+
+@app.post("/auth/login")
+def login(credentials: LoginRequest, response: Response):
+    username = os.getenv("ADMIN_USERNAME")
+    password_hash = os.getenv("ADMIN_PASSWORD_HASH")
+
+    if not username or not password_hash:
+        raise HTTPException(
+            status_code=503,
+            detail="Administrator authentication is not configured"
+        )
+
+    valid_username = secrets.compare_digest(
+        credentials.username.encode(),
+        username.encode()
+    )
+
+    valid_password = verify_password(
+        credentials.password,
+        password_hash
+    )
+
+    if not (valid_username and valid_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password"
+        )
+
+    serializer = get_session_serializer()
+    signed_session = serializer.dumps(
+        {"user": username}
+    )
+
+    secure_cookie = (
+        os.getenv("COOKIE_SECURE", "true").lower()
+        == "true"
+    )
+
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=signed_session,
+        httponly=True,
+        secure=secure_cookie,
+        samesite="lax",
+        max_age=SESSION_MAX_AGE,
+        path="/"
+    )
+
+    return {"message": "Login successful"}
+
+
+@app.get("/auth/me")
+def get_logged_in_user(request: Request):
+    token = request.cookies.get(SESSION_COOKIE)
+
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated"
+        )
+
+    try:
+        session = get_session_serializer().loads(
+            token,
+            max_age=SESSION_MAX_AGE
+        )
+    except (BadSignature, SignatureExpired):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired session"
+        )
+
+    username = os.getenv("ADMIN_USERNAME")
+
+    if (
+        not isinstance(session, dict)
+        or not username
+        or session.get("user") != username
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid session"
+        )
+
+    return {"username": username}
+
+def require_admin(request: Request):
+    """
+    Require a valid administrator session
+    before accessing protected endpoints.
+    """
+    return get_logged_in_user(request)
+
+@app.post("/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(
+        key=SESSION_COOKIE,
+        path="/"
+    )
+
+    return {"message": "Logged out"}

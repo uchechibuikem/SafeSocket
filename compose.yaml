@@ -10,6 +10,10 @@ services:
       - ./backend/safesocket.db:/app/safesocket.db
     environment:
       DEVICE_API_KEY: ${DEVICE_API_KEY:?Set DEVICE_API_KEY in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in .env}
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:?Set SESSION_SECRET_KEY in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     restart: unless-stopped
 
   frontend:

@@ -2,6 +2,7 @@ import os
 import importlib
 from datetime import datetime, timedelta, timezone
 
+from auth import hash_password
 import pytest
 from fastapi.testclient import TestClient
 
@@ -28,6 +29,26 @@ def setup_api(tmp_path, monkeypatch):
         test_db
     )
 
+    monkeypatch.setenv(
+        "ADMIN_USERNAME",
+        "admin"
+    )
+
+    monkeypatch.setenv(
+        "ADMIN_PASSWORD_HASH",
+        hash_password("test-admin-password-123")
+    )
+
+    monkeypatch.setenv(
+        "SESSION_SECRET_KEY",
+        "test-only-session-secret-key-123456789012345"
+    )
+
+    monkeypatch.setenv(
+        "COOKIE_SECURE",
+        "false"
+    )
+
     # Configure authentication for automated tests
     monkeypatch.setenv(
         "DEVICE_API_KEY",
@@ -39,8 +60,36 @@ def setup_api(tmp_path, monkeypatch):
     main = importlib.import_module("main")
 
     with TestClient(main.app) as client:
+        response = client.post(
+            "/auth/login",
+            json={
+                "username": "admin",
+                "password": "test-admin-password-123"
+            }
+        )
+
+        assert response.status_code == 200
         yield client, main
 
+        monkeypatch.setenv(
+        "ADMIN_USERNAME",
+        "admin"
+    )
+
+    monkeypatch.setenv(
+        "ADMIN_PASSWORD_HASH",
+        hash_password("test-admin-password-123")
+    )
+
+    monkeypatch.setenv(
+        "SESSION_SECRET_KEY",
+        "test-only-session-secret-key-123456789012345"
+    )
+
+    monkeypatch.setenv(
+        "COOKIE_SECURE",
+        "false"
+    )
 
 
 
@@ -390,3 +439,29 @@ def test_valid_device_key(setup_api):
     )
 
     assert response.status_code == 200
+
+@pytest.mark.parametrize(
+    "method, path, payload",
+    [
+        ("GET", "/readings", None),
+        ("GET", "/readings/latest", None),
+        ("GET", "/alerts", None),
+        ("GET", "/settings", None),
+        ("GET", "/device/status", None),
+        ("PUT", "/settings", {"current_limit": 1.5}),
+        ("POST", "/device/reset", None),
+    ],
+)
+def test_dashboard_requires_login(
+    setup_api, method, path, payload
+):
+    _, main = setup_api
+
+    with TestClient(main.app) as anonymous_client:
+        response = anonymous_client.request(
+            method,
+            path,
+            json=payload
+        )
+
+    assert response.status_code == 401

@@ -1,0 +1,36 @@
+services:
+  backend:
+    environment:
+      TRUSTED_BROWSER_ORIGINS: https://safesocket-project.duckdns.org
+      COOKIE_SECURE: "true"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+
+  mqtt-publisher:
+    build:
+      context: ./backend
+    command: python -u mqtt_publisher.py
+    environment:
+      MQTT_BROKER: mosquitto
+      MQTT_USERNAME: safesocket_publisher
+      MQTT_PASSWORD: ${MQTT_PUBLISHER_PASSWORD:?Set MQTT_PUBLISHER_PASSWORD in .env}
+    depends_on:
+      - mosquitto
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

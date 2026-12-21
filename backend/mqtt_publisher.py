@@ -7,7 +7,7 @@ import time
 import paho.mqtt.client as mqtt
 
 
-BROKER = "127.0.0.1"
+BROKER = os.getenv("MQTT_BROKER", "127.0.0.1")
 PORT = 1883
 TOPIC = "safesocket/device1/readings"
 
